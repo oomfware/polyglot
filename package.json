@@ -1,0 +1,54 @@
+{
+	"name": "@oomfware/polyglot",
+	"version": "0.0.0",
+	"description": "yet another localization library",
+	"license": "0BSD",
+	"repository": {
+		"type": "git",
+		"url": "https://tangled.org/did:plc:p3undywevjesapkfuw4syabt"
+	},
+	"bin": {
+		"polyglot": "./dist/cli.mjs"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"exports": {
+		".": "./dist/index.mjs",
+		"./cli": "./dist/cli.mjs",
+		"./compiler": "./dist/compiler.mjs",
+		"./runtime": "./dist/runtime.mjs",
+		"./runtime-markup": "./dist/runtime-markup.mjs",
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "oxlint && tsdown",
+		"dev": "tsdown --watch",
+		"fmt": "oxfmt",
+		"lint": "oxlint",
+		"prepublishOnly": "pnpm run build",
+		"test": "vitest run",
+		"test:e2e": "vitest run --project e2e",
+		"test:unit": "vitest run --project unit"
+	},
+	"dependencies": {
+		"@oomfware/kempt": "^0.1.4",
+		"@optique/core": "^1.3.0",
+		"@optique/run": "^1.3.0",
+		"messageformat": "^4.0.0"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.1",
+		"bumpp": "^12.3.0",
+		"oxfmt": "^0.68.0",
+		"oxlint": "^1.83.0",
+		"oxlint-tsgolint": "^7.0.2001",
+		"tsdown": "^0.23.0",
+		"typescript": "^7.0.2",
+		"vitest": "^5.0.1"
+	}
+}

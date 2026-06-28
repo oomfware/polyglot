@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+
+# committed generated-code snapshots: their formatting is the compiler's, not oxfmt's
+**/__snapshots__/

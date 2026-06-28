@@ -1,0 +1,8 @@
+@locale en
+---
+role =
+  .input {$kind :string}
+  .match $kind
+  admin {{Administrator}}
+  guest {{Guest}}
+  *     {{Member}}

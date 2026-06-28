@@ -1,0 +1,16 @@
+@locale en
+---
+tasks =
+  .input {$role :string}
+  .input {$count :integer}
+  .match $role $count
+  admin one {{You have {$count} admin task.}}
+  admin *   {{You have {$count} admin tasks.}}
+  *     one {{You have {$count} task.}}
+  *     *   {{You have {$count} tasks.}}
+cell =
+  .input {$row :integer}
+  .input {$column :integer}
+  .match $row $column
+  1 1 {{the origin}}
+  * * {{row {$row}, column {$column}}}

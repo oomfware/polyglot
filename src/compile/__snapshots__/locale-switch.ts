@@ -1,0 +1,212 @@
+// @ts-nocheck
+
+// ===== messages/account/role.ts =====
+
+import type { MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../../runtime.ts';
+
+const account_role = (
+	{ kind: _v_kind }: { kind: "admin" | (string & {}) },
+	options?: MessageOptions
+): string => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			switch (String(_v_kind).normalize()) {
+				case "admin": {
+					return "Administrateur";
+				}
+				case "invité": {
+					return "Invité";
+				}
+			}
+			return "Membre";
+		}
+	}
+	switch (String(_v_kind).normalize()) {
+		case "admin": {
+			return "Administrator";
+		}
+	}
+	return "Member";
+};
+export { account_role as "account.role" };
+
+// ===== messages/greeting.ts =====
+
+import type { MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const greeting = (_params?: Record<string, never>, options?: MessageOptions): string => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return "Bonjour !";
+		}
+	}
+	return "Hello!";
+};
+export { greeting as "greeting" };
+
+// ===== messages/price.ts =====
+
+import _i0 from '../intl/number/fr_bsx7v9.ts';
+import _i1 from '../intl/number/en_1xkjpa5.ts';
+import type { MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const price = (
+	{ amount: _v_amount }: { amount: number },
+	options?: MessageOptions
+): string => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return `Total : ${_i0.value.format(_v_amount)}`;
+		}
+	}
+	return `Total: ${_i1.value.format(_v_amount)}`;
+};
+export { price as "price" };
+
+// ===== messages/unread.ts =====
+
+import _i0 from '../intl/plural/fr_1r1yoqg.ts';
+import _i1 from '../intl/number/fr_9ahuuo.ts';
+import _i2 from '../intl/plural/en_1ms1xky.ts';
+import _i3 from '../intl/number/en_1vhykit.ts';
+import type { MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const unread = (
+	{ count: _v_count }: { count: number },
+	options?: MessageOptions
+): string => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			switch (_i0.value.select(_v_count)) {
+				case "one": {
+					return `Vous avez ${_i1.value.format(_v_count)} nouveau message.`;
+				}
+			}
+			return `Vous avez ${_i1.value.format(_v_count)} nouveaux messages.`;
+		}
+	}
+	switch (_v_count) {
+		case 0: {
+			return "No new messages.";
+		}
+	}
+	switch (_i2.value.select(_v_count)) {
+		case "one": {
+			return `You have ${_i3.value.format(_v_count)} new message.`;
+		}
+	}
+	return `You have ${_i3.value.format(_v_count)} new messages.`;
+};
+export { unread as "unread" };
+
+// ===== messages/welcome.ts =====
+
+import type { MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const welcome = (
+	{ name: _v_name }: { name: string | number },
+	options?: MessageOptions
+): string => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return `Bienvenue, ${_v_name} !`;
+		}
+	}
+	return `Welcome, ${_v_name}!`;
+};
+export { welcome as "welcome" };
+
+// ===== intl/number/fr_bsx7v9.ts =====
+
+import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => numberFormat(
+	"fr",
+	{ minimumFractionDigits: 2, style: "decimal" }
+));
+
+// ===== intl/number/en_1xkjpa5.ts =====
+
+import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => numberFormat(
+	"en",
+	{ minimumFractionDigits: 2, style: "decimal" }
+));
+
+// ===== intl/plural/fr_1r1yoqg.ts =====
+
+import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => pluralRules(
+	"fr",
+	{ maximumFractionDigits: 0, type: "cardinal" }
+));
+
+// ===== intl/number/fr_9ahuuo.ts =====
+
+import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => numberFormat(
+	"fr",
+	{ maximumFractionDigits: 0, style: "decimal" }
+));
+
+// ===== intl/plural/en_1ms1xky.ts =====
+
+import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => pluralRules(
+	"en",
+	{ maximumFractionDigits: 0, type: "cardinal" }
+));
+
+// ===== intl/number/en_1vhykit.ts =====
+
+import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => numberFormat(
+	"en",
+	{ maximumFractionDigits: 0, style: "decimal" }
+));
+
+// ===== messages/_index.ts =====
+
+export { "account.role" } from './account/role.ts';
+export { "greeting" } from './greeting.ts';
+export { "price" } from './price.ts';
+export { "unread" } from './unread.ts';
+export { "welcome" } from './welcome.ts';
+
+// ===== messages.ts =====
+
+export * as m from './messages/_index.ts';
+
+// ===== runtime.ts =====
+
+export const baseLocale = "en";
+export const availableLocales: readonly string[] = ["en", "fr"];
+export let LOCALE: string = baseLocale;
+/** set the active locale, falling back to the base locale when the requested one is unavailable. */
+export const setLocale = (locale: string): void => {
+	if (availableLocales.includes(locale)) {
+		LOCALE = locale;
+		return;
+	}
+	const language = locale.split('-')[0];
+	if (availableLocales.includes(language)) {
+		LOCALE = language;
+		return;
+	}
+	LOCALE = baseLocale;
+};
+
+// ===== index.ts =====
+
+export * as m from './messages/_index.ts';
+export * from './runtime.ts';

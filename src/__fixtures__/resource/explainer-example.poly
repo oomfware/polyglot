@@ -1,0 +1,29 @@
+# The resource-level locale is the only required property.
+@locale en-US
+---
+
+one = A plain, simple message.
+
+@param $placeholder - A comment on the placeholder value.
+two = Another message with a {$placeholder}.
+
+@param $foobar - An input parameter
+                 with a multiline description
+three = Some {$foobar} message
+  with a multiline value
+  \  and a third line that starts with two spaces.
+
+[section]
+
+four =
+  .input {$count :integer}
+  .match $count
+  0   {{You have no messages.}}
+  one {{You have {$count} message.}}
+  *   {{You have {$count} messages.}}
+
+@do-not-translate
+[section.more]
+
+# This message (section.more.five) should not be modified from the original.
+five = Foo

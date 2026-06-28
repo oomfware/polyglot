@@ -1,0 +1,281 @@
+// @ts-nocheck
+
+// ===== messages/count.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import _i0 from '../intl/plural/fr_1r1yoqg.ts';
+import _i1 from '../intl/number/fr_9ahuuo.ts';
+import _i2 from '../intl/plural/en_1ms1xky.ts';
+import _i3 from '../intl/number/en_1vhykit.ts';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const count = ({ n: _v_n }: { n: number }, options?: MessageOptions): MarkupPart[] => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			switch (_i0.value.select(_v_n)) {
+				case "one": {
+					return [
+						markup.open("b"),
+						markup.text(`${_i1.value.format(_v_n)}`),
+						markup.close(),
+						markup.text(" nouvel élément")
+					];
+				}
+			}
+			return [
+				markup.open("b"),
+				markup.text(`${_i1.value.format(_v_n)}`),
+				markup.close(),
+				markup.text(" nouveaux éléments")
+			];
+		}
+	}
+	switch (_i2.value.select(_v_n)) {
+		case "one": {
+			return [
+				markup.open("b"),
+				markup.text(`${_i3.value.format(_v_n)}`),
+				markup.close(),
+				markup.text(" new item")
+			];
+		}
+	}
+	return [
+		markup.open("b"),
+		markup.text(`${_i3.value.format(_v_n)}`),
+		markup.close(),
+		markup.text(" new items")
+	];
+};
+export { count as "count" };
+
+// ===== messages/cta.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const cta = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return [
+				markup.text("Cliquez "),
+				markup.open("link"),
+				markup.text("ici"),
+				markup.close(),
+				markup.text(" pour continuer.")
+			];
+		}
+	}
+	return [
+		markup.text("Click "),
+		markup.open("link"),
+		markup.text("here"),
+		markup.close(),
+		markup.text(" to continue.")
+	];
+};
+export { cta as "cta" };
+
+// ===== messages/docs.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const docs = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return [
+				markup.text("Lisez "),
+				markup.open("link", { to: _v_url }, { track: true }),
+				markup.open("strong"),
+				markup.text("la doc"),
+				markup.close(),
+				markup.close(),
+				markup.text(".")
+			];
+		}
+	}
+	return [
+		markup.text("Read "),
+		markup.open("link", { to: _v_url }, { track: true }),
+		markup.open("strong"),
+		markup.text("the docs"),
+		markup.close(),
+		markup.close(),
+		markup.text(".")
+	];
+};
+export { docs as "docs" };
+
+// ===== messages/notice.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const notice = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return [
+				markup.text("Attention"),
+				markup.standalone("br"),
+				markup.text("à suivre.")
+			];
+		}
+	}
+	return [
+		markup.text("Heads up"),
+		markup.standalone("br"),
+		markup.text("stay tuned.")
+	];
+};
+export { notice as "notice" };
+
+// ===== messages/profile.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+
+const profile = (
+	{ url: _v_url }: { url: string | number },
+	options?: MessageOptions
+): MarkupPart[] => {
+	return [
+		markup.text("Visit "),
+		markup.open("link", { to: _v_url }),
+		markup.text("the profile"),
+		markup.close(),
+		markup.text(".")
+	];
+};
+export { profile as "profile" };
+
+// ===== messages/tour.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const tour = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return [markup.text("Faites la visite guidée.")];
+		}
+	}
+	return [
+		markup.text("Take "),
+		markup.open("link"),
+		markup.text("the tour"),
+		markup.close(),
+		markup.text(".")
+	];
+};
+export { tour as "tour" };
+
+// ===== messages/update.ts =====
+
+import * as markup from '@oomfware/polyglot/runtime-markup';
+import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
+import { LOCALE } from '../runtime.ts';
+
+const update = (
+	{ url: _v_url }: { url: string | number },
+	options?: MessageOptions
+): MarkupPart[] => {
+	switch (options?.locale ?? LOCALE) {
+		case "fr": {
+			return [
+				markup.text("Voir "),
+				markup.open("link", { to: _v_url }),
+				markup.text("les nouveautés"),
+				markup.close(),
+				markup.text(".")
+			];
+		}
+	}
+	return [
+		markup.text("See "),
+		markup.open("link", { to: _v_url }),
+		markup.text("what changed"),
+		markup.close(),
+		markup.text(".")
+	];
+};
+export { update as "update" };
+
+// ===== intl/plural/fr_1r1yoqg.ts =====
+
+import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => pluralRules(
+	"fr",
+	{ maximumFractionDigits: 0, type: "cardinal" }
+));
+
+// ===== intl/number/fr_9ahuuo.ts =====
+
+import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => numberFormat(
+	"fr",
+	{ maximumFractionDigits: 0, style: "decimal" }
+));
+
+// ===== intl/plural/en_1ms1xky.ts =====
+
+import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => pluralRules(
+	"en",
+	{ maximumFractionDigits: 0, type: "cardinal" }
+));
+
+// ===== intl/number/en_1vhykit.ts =====
+
+import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+
+export default lazy(() => numberFormat(
+	"en",
+	{ maximumFractionDigits: 0, style: "decimal" }
+));
+
+// ===== messages/_index.ts =====
+
+export { "count" } from './count.ts';
+export { "cta" } from './cta.ts';
+export { "docs" } from './docs.ts';
+export { "notice" } from './notice.ts';
+export { "profile" } from './profile.ts';
+export { "tour" } from './tour.ts';
+export { "update" } from './update.ts';
+
+// ===== messages.ts =====
+
+export * as m from './messages/_index.ts';
+
+// ===== runtime.ts =====
+
+export const baseLocale = "en";
+export const availableLocales: readonly string[] = ["en", "fr"];
+export let LOCALE: string = baseLocale;
+/** set the active locale, falling back to the base locale when the requested one is unavailable. */
+export const setLocale = (locale: string): void => {
+	if (availableLocales.includes(locale)) {
+		LOCALE = locale;
+		return;
+	}
+	const language = locale.split('-')[0];
+	if (availableLocales.includes(language)) {
+		LOCALE = language;
+		return;
+	}
+	LOCALE = baseLocale;
+};
+
+// ===== index.ts =====
+
+export * as m from './messages/_index.ts';
+export * from './runtime.ts';

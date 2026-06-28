@@ -1,0 +1,3 @@
+@locale fr
+---
+ago = Publié {$days :relativetime unit=day}

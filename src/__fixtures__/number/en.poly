@@ -1,0 +1,3 @@
+@locale en
+---
+price = Total: {$amount :number minimumFractionDigits=2}

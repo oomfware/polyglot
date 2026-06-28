@@ -1,0 +1,8 @@
+@locale en
+---
+unread =
+  .input {$count :integer}
+  .match $count
+  0   {{No new messages.}}
+  one {{You have {$count} new message.}}
+  *   {{You have {$count} new messages.}}

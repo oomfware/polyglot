@@ -1,0 +1,14 @@
+@locale en
+---
+ago = Posted {$days :relativetime unit=day}
+joined =
+  .local $relative = {$value :relativetime unit=$unit numeric=auto}
+  {{{$name} joined {$relative}, {$relative} to be exact}}
+shouted = {$word :text:shout}!
+spelling =
+  .input {$lang :dialect}
+  .input {$n :integer}
+  .match $lang $n
+  en-GB one {{one colour in {$lang}}}
+  en    *   {{{$n} colors}}
+  *     *   {{{$n} things}}

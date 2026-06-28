@@ -1,0 +1,40 @@
+@locale en
+---
+balance =
+  .input {$amount :number}
+  .local $money = {$amount :number minimumFractionDigits=2}
+  {{Balance: {$money} (pending {$money})}}
+pending =
+  .input {$amount :number}
+  .local $money = {$amount :number minimumFractionDigits=2}
+  {{Pending: {$money}}}
+basket =
+  .input {$count :integer}
+  .local $n = {$count :number}
+  .match $count
+  one {{{$n} item, {$n} remaining}}
+  *   {{{$n} items, {$n} remaining}}
+greeting =
+  .local $who = {$name}
+  {{Hi {$who}, welcome back {$who}!}}
+welcome =
+  .input {$name :string}
+  .local $who = {$name :string}
+  {{Hi {$who}, welcome back {$who}!}}
+likes =
+  .local $category = {$count :number}
+  .local $n = {$count :integer}
+  .match $category
+  one {{{$n} like}}
+  *   {{{$n} likes}}
+requests =
+  .input {$count :number}
+  .local $category = {$count :number}
+  .match $count $category
+  0 *   {{No requests}}
+  * one {{{$count} request}}
+  * *   {{{$count} requests}}
+rounded =
+  .local $exact = {$value :number minimumFractionDigits=2}
+  .local $whole = {$exact :integer}
+  {{{$exact} is about {$whole}}}

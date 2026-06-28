@@ -1,0 +1,777 @@
+import { format } from '@oomfware/kempt';
+
+import type { Mf2 } from '../message/parse.ts';
+
+import {
+	familyOf,
+	type PluralSelector,
+	resolveFormatter,
+	resolvePluralSelector,
+	UnsupportedError,
+} from './functions.ts';
+import { dottedKey, localName, propertyKey, rootPrefix } from './identifier.ts';
+import { type IntlInstance, IntlRegistry } from './intl.ts';
+
+const escapeTemplate = (text: string): string =>
+	text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+
+const tsType = (fn: Mf2.FunctionRef | undefined, imports: ModuleImports): string => {
+	if (fn === undefined) {
+		return 'string | number';
+	}
+	switch (familyOf(fn.name)) {
+		case 'custom': {
+			return imports.useCustomType('CustomValue', fn.name);
+		}
+		case 'datetime': {
+			return 'Date | number';
+		}
+		case 'number': {
+			return 'number';
+		}
+		default: {
+			return 'string';
+		}
+	}
+};
+
+const openUnion = (keys: ReadonlySet<string>): string =>
+	Array.from(keys, (key) => JSON.stringify(key)).join(' | ') + ` | (string & {})`;
+
+interface Context {
+	bindings: Map<string, string>;
+	declarations: Map<string, Mf2.Expression>;
+	imports: ModuleImports;
+	locals: Set<string>;
+	locale: string;
+	parts: boolean;
+	registry: IntlRegistry;
+}
+
+class ModuleImports {
+	readonly #prefix: string;
+	readonly #functions: string | undefined;
+	readonly #functionNames = new Map<string, string>();
+	readonly #names = new Map<string, string>();
+	readonly #lines: string[] = [];
+	readonly #types = new Set(['MessageOptions']);
+	usesLocale = false;
+	usesMarkup = false;
+
+	constructor({ functions, prefix }: { functions: string | undefined; prefix: string }) {
+		this.#prefix = prefix;
+		// relative specifiers name a path from the output root.
+		this.#functions =
+			functions !== undefined && /^\.\.?\//.test(functions)
+				? prefix + functions.replace(/^\.\//, '')
+				: functions;
+	}
+
+	useFunction(name: string): string {
+		const existing = this.#functionNames.get(name);
+		if (existing !== undefined) {
+			return existing;
+		}
+		if (this.#functions === undefined) {
+			throw new UnsupportedError(`unsupported function :${name}: no functions module configured`);
+		}
+		const alias = `_f${this.#functionNames.size}`;
+		this.#functionNames.set(name, alias);
+		return alias;
+	}
+
+	useCustomType(helper: 'CustomOptions' | 'CustomValue', name: string): string {
+		this.#types.add(helper);
+		return `${helper}<typeof ${this.useFunction(name)}>`;
+	}
+
+	useIntl(instance: IntlInstance): string {
+		const existing = this.#names.get(instance.path);
+		if (existing !== undefined) {
+			return existing;
+		}
+		const name = `_i${this.#names.size}`;
+		this.#names.set(instance.path, name);
+		this.#lines.push(`import ${name} from '${this.#prefix}${instance.path}';`);
+		return name;
+	}
+
+	render(): string {
+		const types = [...this.#types, ...(this.usesMarkup ? ['MarkupPart'] : [])].toSorted();
+		const lines = [`import type { ${types.join(', ')} } from '@oomfware/polyglot';`, ...this.#lines];
+		if (this.usesMarkup) {
+			lines.push(`import * as markup from '@oomfware/polyglot/runtime-markup';`);
+		}
+		if (this.usesLocale) {
+			lines.push(`import { LOCALE } from '${this.#prefix}runtime.ts';`);
+		}
+		if (this.#functionNames.size > 0) {
+			// MF2 names like `ns:fn` need string export names.
+			const specifiers = Array.from(
+				this.#functionNames,
+				([name, alias]) => `${propertyKey(name)} as ${alias}`,
+			);
+			lines.push(`import { ${specifiers.join(', ')} } from '${this.#functions}';`);
+		}
+		return lines.toSorted().join('\n');
+	}
+}
+
+const buildDeclarations = (declarations: Mf2.Declaration[]): Map<string, Mf2.Expression> => {
+	const map = new Map<string, Mf2.Expression>();
+	for (const declaration of declarations) {
+		map.set(declaration.name, declaration.value);
+	}
+	return map;
+};
+
+const buildLocals = (declarations: Mf2.Declaration[]): Set<string> => {
+	const locals = new Set<string>();
+	for (const declaration of declarations) {
+		if (declaration.type !== 'input') {
+			locals.add(declaration.name);
+		}
+	}
+	return locals;
+};
+
+// follow unannotated aliases while tolerating invalid cycles.
+const resolveExpression = (
+	expr: Mf2.Expression,
+	declarations: Map<string, Mf2.Expression>,
+): { arg: Mf2.Literal | Mf2.VariableRef | undefined; fn: Mf2.FunctionRef | undefined } => {
+	if (expr.functionRef !== undefined) {
+		return { arg: expr.arg, fn: expr.functionRef };
+	}
+	let arg = expr.arg;
+	const seen = new Set<string>();
+	while (arg?.type === 'variable' && !seen.has(arg.name)) {
+		seen.add(arg.name);
+		const declaration = declarations.get(arg.name);
+		if (declaration === undefined) {
+			break;
+		}
+		if (declaration.functionRef !== undefined) {
+			return { arg: declaration.arg ?? arg, fn: declaration.functionRef };
+		}
+		if (declaration.arg === undefined) {
+			break;
+		}
+		arg = declaration.arg;
+	}
+	return { arg, fn: undefined };
+};
+
+// operands use a local's raw value, not its formatted output.
+const rawArg = (
+	arg: Mf2.Literal | Mf2.VariableRef | undefined,
+	ctx: Context,
+): Mf2.Literal | Mf2.VariableRef | undefined => {
+	const seen = new Set<string>();
+	while (arg?.type === 'variable' && ctx.locals.has(arg.name) && !seen.has(arg.name)) {
+		seen.add(arg.name);
+		arg = ctx.declarations.get(arg.name)?.arg;
+	}
+	return arg;
+};
+
+const operand = (
+	expr: Mf2.Literal | Mf2.VariableRef | undefined,
+	family: 'datetime' | 'number' | 'string',
+	ctx: Context,
+): string => {
+	const arg = rawArg(expr, ctx);
+	if (arg?.type === 'variable') {
+		return `_v_${arg.name}`;
+	}
+	if (arg?.type === 'literal') {
+		switch (family) {
+			case 'datetime': {
+				return `new Date(${JSON.stringify(arg.value)})`;
+			}
+			case 'number': {
+				return /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(arg.value)
+					? arg.value
+					: `Number(${JSON.stringify(arg.value)})`;
+			}
+			case 'string': {
+				return JSON.stringify(arg.value);
+			}
+		}
+	}
+	throw new UnsupportedError('expression has neither an argument nor a function');
+};
+
+// only repeated formatted declarations benefit from hoisting.
+const bindableDeclaration = (expr: Mf2.Expression, ctx: Context): string | undefined => {
+	if (
+		expr.functionRef !== undefined ||
+		expr.arg?.type !== 'variable' ||
+		!ctx.declarations.has(expr.arg.name)
+	) {
+		return undefined;
+	}
+	const { fn } = resolveExpression(expr, ctx.declarations);
+	if (fn === undefined) {
+		return undefined;
+	}
+	return familyOf(fn.name) === 'custom' || resolveFormatter(fn) !== 'string' ? expr.arg.name : undefined;
+};
+
+const customArgs = (
+	arg: Mf2.Literal | Mf2.VariableRef | undefined,
+	fn: Mf2.FunctionRef,
+	ctx: Context,
+): string => {
+	const value = arg === undefined ? 'undefined' : operand(arg, 'string', ctx);
+	const options = Object.entries(fn.options ?? {}).map(
+		([name, option]) => `${propertyKey(name)}: ${operand(option, 'string', ctx)}`,
+	);
+	return `${value}, { ${options.join(', ')} }, ${JSON.stringify(ctx.locale)}`;
+};
+
+const compileCustom = (
+	arg: Mf2.Literal | Mf2.VariableRef | undefined,
+	fn: Mf2.FunctionRef,
+	ctx: Context,
+): string => `${ctx.imports.useFunction(fn.name)}.format(${customArgs(arg, fn, ctx)})`;
+
+const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
+	if (expr.functionRef === undefined && expr.arg?.type === 'variable') {
+		const binding = ctx.bindings.get(expr.arg.name);
+		if (binding !== undefined) {
+			return binding;
+		}
+	}
+	const { arg, fn } = resolveExpression(expr, ctx.declarations);
+	if (fn === undefined) {
+		return operand(arg, 'string', ctx);
+	}
+	if (familyOf(fn.name) === 'custom') {
+		return compileCustom(arg, fn, ctx);
+	}
+	const resolved = resolveFormatter(fn);
+	if (resolved === 'string') {
+		return operand(arg, 'string', ctx);
+	}
+	const instance = ctx.registry.intern(resolved.family, ctx.locale, resolved.options);
+	return `${ctx.imports.useIntl(instance)}.value.format(${operand(arg, resolved.family, ctx)})`;
+};
+
+const markupRecord = (
+	record: Record<string, Mf2.Literal | Mf2.VariableRef | true> | undefined,
+	ctx: Context,
+): string => {
+	if (record === undefined) {
+		return '';
+	}
+	const entries = Object.entries(record);
+	if (entries.length === 0) {
+		return '';
+	}
+	const fields = entries.map(
+		// markup values pass through without expression formatting.
+		([name, value]) => `${propertyKey(name)}: ${value === true ? 'true' : operand(value, 'string', ctx)}`,
+	);
+	return `{ ${fields.join(', ')} }`;
+};
+
+// omit trailing empty arguments so constructors use their shared default.
+const compileMarkup = (part: Mf2.Markup, ctx: Context): string => {
+	if (part.kind === 'close') {
+		return 'markup.close()';
+	}
+	const args = [JSON.stringify(part.name)];
+	const options = markupRecord(part.options, ctx);
+	const attributes = markupRecord(part.attributes, ctx);
+	if (attributes !== '') {
+		args.push(options === '' ? '{}' : options, attributes);
+	} else if (options !== '') {
+		args.push(options);
+	}
+	return `markup.${part.kind}(${args.join(', ')})`;
+};
+
+const compileParts = (pattern: Mf2.Pattern, ctx: Context): string => {
+	const parts: string[] = [];
+	let raw = '';
+	let template = '';
+	let run = false;
+	let interpolated = false;
+	const flush = (): void => {
+		if (run) {
+			parts.push(`markup.text(${interpolated ? `\`${template}\`` : JSON.stringify(raw)})`);
+			raw = '';
+			template = '';
+			run = false;
+			interpolated = false;
+		}
+	};
+	for (const part of pattern) {
+		if (typeof part === 'string') {
+			raw += part;
+			template += escapeTemplate(part);
+			run = true;
+		} else if (part.type === 'markup') {
+			flush();
+			parts.push(compileMarkup(part, ctx));
+		} else {
+			template += `\${${compileExpression(part, ctx)}}`;
+			run = true;
+			interpolated = true;
+		}
+	}
+	flush();
+	return `[${parts.join(', ')}]`;
+};
+
+const compilePattern = (pattern: Mf2.Pattern, ctx: Context): string => {
+	if (ctx.parts) {
+		return compileParts(pattern, ctx);
+	}
+	if (pattern.length === 1 && typeof pattern[0] === 'string') {
+		return JSON.stringify(pattern[0]);
+	}
+	if (pattern.length === 0) {
+		return '""';
+	}
+	let out = '`';
+	for (const part of pattern) {
+		if (typeof part === 'string') {
+			out += escapeTemplate(part);
+		} else if (part.type === 'markup') {
+			throw new UnsupportedError('markup is not yet supported');
+		} else {
+			out += `\${${compileExpression(part, ctx)}}`;
+		}
+	}
+	return `${out}\``;
+};
+
+// hoist per leaf to avoid work in unselected branches.
+const compileLeaf = (pattern: Mf2.Pattern, ctx: Context): string => {
+	const counts = new Map<string, number>();
+	for (const part of pattern) {
+		if (typeof part === 'object' && part.type === 'expression') {
+			const name = bindableDeclaration(part, ctx);
+			if (name !== undefined) {
+				counts.set(name, (counts.get(name) ?? 0) + 1);
+			}
+		}
+	}
+
+	const bindings = new Map<string, string>();
+	const setup: string[] = [];
+	for (const [name, count] of counts) {
+		if (count > 1) {
+			const code = compileExpression(ctx.declarations.get(name)!, ctx);
+			setup.push(`const _l_${name} = ${code};`);
+			bindings.set(name, `_l_${name}`);
+		}
+	}
+
+	const body = compilePattern(pattern, { ...ctx, bindings });
+	return [...setup, `return ${body};`].join(' ');
+};
+
+const renderSwitch = (head: string, cases: string[]): string => `switch (${head}) { ${cases.join(' ')} }`;
+
+const NUMERIC_KEY = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
+
+type SelectorInfo =
+	| { family: 'custom'; preferences: string; setup: string | undefined }
+	| { family: 'number' | 'string'; spec: PluralSelector | undefined; value: string };
+
+const selectorKeysAt = (message: Mf2.SelectMessage, level: number): string[] => {
+	const keys = new Set<string>();
+	for (const variant of message.variants) {
+		const key = variant.keys[level];
+		if (key.type !== '*') {
+			keys.add(key.value);
+		}
+	}
+	return [...keys];
+};
+
+const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInfo[] =>
+	message.selectors.map((ref, level): SelectorInfo => {
+		const declaration = ctx.declarations.get(ref.name);
+		const { arg, fn } =
+			declaration === undefined
+				? { arg: undefined, fn: undefined }
+				: resolveExpression(declaration, ctx.declarations);
+		if (fn === undefined) {
+			throw new UnsupportedError(`selector $${ref.name} has no function annotation`);
+		}
+		const family = familyOf(fn.name);
+		if (family === 'custom') {
+			// MF2 ranks all keys per selector, independently of earlier selector matches.
+			const keys = selectorKeysAt(message, level);
+			const preferences = `_s${level}`;
+			// no ranking is needed when every key is *.
+			if (keys.length === 0) {
+				return { family, preferences, setup: undefined };
+			}
+			const call = `${ctx.imports.useFunction(fn.name)}.select(${customArgs(arg, fn, ctx)}, ${JSON.stringify(keys)})`;
+			return { family, preferences, setup: `const ${preferences} = ${call};` };
+		}
+		if (family === 'datetime') {
+			throw new UnsupportedError(`:${fn.name} cannot be used as a selector`);
+		}
+		return {
+			family,
+			spec: family === 'number' ? resolvePluralSelector(fn) : undefined,
+			value: operand(arg, family, ctx),
+		};
+	});
+
+// match exact keys, plural categories, then catch-alls at each selector level.
+// non-terminal branches fall through to preserve MF2 backtracking.
+const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
+	const selectors = resolveSelectors(message, ctx);
+
+	const select = (level: number, variants: Mf2.Variant[]): { code: string; terminal: boolean } => {
+		if (level === selectors.length) {
+			return { code: compileLeaf(variants[0].value, ctx), terminal: true };
+		}
+		const selector = selectors[level];
+		const groups = new Map<string, Mf2.Variant[]>();
+		const catchall: Mf2.Variant[] = [];
+		for (const variant of variants) {
+			const key = variant.keys[level];
+			if (key.type === '*') {
+				catchall.push(variant);
+			} else {
+				const group = groups.get(key.value);
+				if (group === undefined) {
+					groups.set(key.value, [variant]);
+				} else {
+					group.push(variant);
+				}
+			}
+		}
+
+		const renderCase = (label: string, group: Mf2.Variant[]): string => {
+			const sub = select(level + 1, group);
+			return `case ${label}: { ${sub.code}${sub.terminal ? '' : ' break;'} }`;
+		};
+
+		const blocks: string[] = [];
+
+		if (selector.family === 'custom') {
+			// if later selectors find no match, break out of the switch and try the next key.
+			if (groups.size > 0) {
+				const key = `_k${level}`;
+				const cases = [...groups].map(([value, group]) => renderCase(JSON.stringify(value), group));
+				blocks.push(`for (const ${key} of ${selector.preferences}) { ${renderSwitch(key, cases)} }`);
+			}
+		} else {
+			const isNumber = selector.family === 'number';
+			const exact = [...groups].filter(([key]) => !isNumber || NUMERIC_KEY.test(key));
+			if (exact.length > 0) {
+				const head = isNumber ? selector.value : `String(${selector.value}).normalize()`;
+				blocks.push(
+					renderSwitch(
+						head,
+						exact.map(([key, group]) =>
+							renderCase(isNumber ? String(Number(key)) : JSON.stringify(key), group),
+						),
+					),
+				);
+			}
+
+			if (selector.spec !== undefined && !selector.spec.exactOnly) {
+				const category = [...groups].filter(([key]) => !NUMERIC_KEY.test(key));
+				if (category.length > 0) {
+					const plural = ctx.imports.useIntl(
+						ctx.registry.intern('plural', ctx.locale, selector.spec.options),
+					);
+					blocks.push(
+						renderSwitch(
+							`${plural}.value.select(${selector.value})`,
+							category.map(([key, group]) => renderCase(JSON.stringify(key), group)),
+						),
+					);
+				}
+			}
+		}
+
+		let terminal = false;
+		if (catchall.length > 0) {
+			const sub = select(level + 1, catchall);
+			blocks.push(sub.code);
+			terminal = sub.terminal;
+		}
+
+		return { code: blocks.join(' '), terminal };
+	};
+
+	const setup = selectors.flatMap((selector) =>
+		selector.family === 'custom' && selector.setup !== undefined ? [selector.setup] : [],
+	);
+	return [...setup, select(0, message.variants).code].join(' ');
+};
+
+const compileBody = (message: Mf2.Message, ctx: Context): string => {
+	if (message.type === 'select') {
+		return compileSelect(message, ctx);
+	}
+	return compileLeaf(message.pattern, ctx);
+};
+
+const patternsOf = (message: Mf2.Message): Mf2.Pattern[] =>
+	message.type === 'select' ? message.variants.map((variant) => variant.value) : [message.pattern];
+
+const eachExpression = (message: Mf2.Message, visit: (expr: Mf2.Expression) => void): void => {
+	for (const declaration of message.declarations) {
+		visit(declaration.value);
+	}
+	for (const pattern of patternsOf(message)) {
+		for (const part of pattern) {
+			if (typeof part === 'object' && part.type === 'expression') {
+				visit(part);
+			}
+		}
+	}
+};
+
+const collectMarkup = (message: Mf2.Message): { has: boolean; names: Set<string> } => {
+	const names = new Set<string>();
+	let has = false;
+	for (const pattern of patternsOf(message)) {
+		for (const part of pattern) {
+			if (typeof part === 'object' && part.type === 'markup') {
+				has = true;
+				if (part.kind !== 'close') {
+					names.add(part.name);
+				}
+			}
+		}
+	}
+	return { has, names };
+};
+
+// only direct input selectors can narrow public input types.
+const selectorKeys = (message: Mf2.Message): Map<string, Set<string>> => {
+	const keys = new Map<string, Set<string>>();
+	if (message.type !== 'select') {
+		return keys;
+	}
+	const inputs = new Map<string, Mf2.Expression>();
+	for (const declaration of message.declarations) {
+		if (declaration.type === 'input') {
+			inputs.set(declaration.name, declaration.value);
+		}
+	}
+	for (const [level, ref] of message.selectors.entries()) {
+		const fn = inputs.get(ref.name)?.functionRef;
+		if (fn === undefined || familyOf(fn.name) !== 'string') {
+			continue;
+		}
+		let seen = keys.get(ref.name);
+		if (seen === undefined) {
+			seen = new Set();
+			keys.set(ref.name, seen);
+		}
+		for (const key of selectorKeysAt(message, level)) {
+			seen.add(key);
+		}
+	}
+	return keys;
+};
+
+const collectInputs = (
+	message: Mf2.Message,
+	keys: Map<string, Set<string>>,
+	imports: ModuleImports,
+): Map<string, string> => {
+	const inputs = new Map<string, string>();
+	const locals = new Set<string>();
+	for (const declaration of message.declarations) {
+		if (declaration.type === 'input') {
+			inputs.set(declaration.name, tsType(declaration.value.functionRef, imports));
+		} else {
+			locals.add(declaration.name);
+		}
+	}
+	// defer type resolution to avoid registering unused custom-function imports.
+	const consider = (name: string, type: () => string): void => {
+		if (!locals.has(name) && !inputs.has(name)) {
+			inputs.set(name, type());
+		}
+	};
+	eachExpression(message, (expr) => {
+		const fn = expr.functionRef;
+		if (expr.arg?.type === 'variable') {
+			consider(expr.arg.name, () => tsType(fn, imports));
+		}
+		if (fn !== undefined && familyOf(fn.name) === 'custom') {
+			for (const [name, option] of Object.entries(fn.options ?? {})) {
+				if (option.type === 'variable') {
+					consider(
+						option.name,
+						() => `${imports.useCustomType('CustomOptions', fn.name)}[${JSON.stringify(name)}]`,
+					);
+				}
+			}
+		}
+	});
+	// markup values have no formatter to supply a narrower input type.
+	for (const pattern of patternsOf(message)) {
+		for (const part of pattern) {
+			if (typeof part === 'object' && part.type === 'markup' && part.options !== undefined) {
+				for (const value of Object.values(part.options)) {
+					if (value.type === 'variable') {
+						consider(value.name, () => tsType(undefined, imports));
+					}
+				}
+			}
+		}
+	}
+	for (const [name, selected] of keys) {
+		if (selected.size > 0) {
+			inputs.set(name, openUnion(selected));
+		}
+	}
+	return inputs;
+};
+
+/** a non-fatal compilation diagnostic. */
+export interface CompileWarning {
+	/** diagnostic code. */
+	code: 'untyped-selector-key';
+	/** diagnostic message. */
+	message: string;
+}
+
+const untypedKeys = (
+	message: Mf2.Message,
+	baseKeys: Map<string, Set<string>>,
+): { key: string; name: string }[] => {
+	const untyped: { key: string; name: string }[] = [];
+	for (const [name, keys] of selectorKeys(message)) {
+		for (const key of keys) {
+			if (baseKeys.get(name)?.has(key) !== true) {
+				untyped.push({ key, name });
+			}
+		}
+	}
+	return untyped;
+};
+
+/**
+ * run a step with message context in its errors.
+ * @param path the message path
+ * @param locale the locale being processed
+ * @param step the step to run
+ * @returns the step's result
+ * @throws rethrows the original error, prefixing `Error.message` with the message key and locale
+ */
+export const inMessage = <T>(path: string[], locale: string, step: () => T): T => {
+	try {
+		return step();
+	} catch (error) {
+		if (error instanceof Error) {
+			error.message = `message ${dottedKey(path)} (${locale}): ${error.message}`;
+		}
+		throw error;
+	}
+};
+
+export interface CompileMessageInput {
+	baseLocale: string;
+	functions: string | undefined;
+	messages: Map<string, Mf2.Message>;
+	path: string[];
+	registry: IntlRegistry;
+}
+
+export interface CompileMessageResult {
+	content: string;
+	warnings: CompileWarning[];
+}
+
+export const compileMessage = (input: CompileMessageInput): CompileMessageResult => {
+	const { baseLocale, functions, messages, path, registry } = input;
+	const base = messages.get(baseLocale);
+	if (base === undefined) {
+		throw new Error(`message ${dottedKey(path)} is missing its base locale ${baseLocale}`);
+	}
+
+	const warnings: CompileWarning[] = [];
+	// the base locale defines the public message type.
+	const baseMarkup = collectMarkup(base);
+	const baseKeys = selectorKeys(base);
+	for (const [locale, message] of messages) {
+		if (locale === baseLocale) {
+			continue;
+		}
+		for (const { key, name } of untypedKeys(message, baseKeys)) {
+			warnings.push({
+				code: 'untyped-selector-key',
+				message: `message ${dottedKey(path)} uses selector key ${JSON.stringify(key)} on $${name} in locale ${locale}, absent from its base locale ${baseLocale} and from the input type`,
+			});
+		}
+		inMessage(path, locale, () => {
+			const localeMarkup = collectMarkup(message);
+			if (localeMarkup.has && !baseMarkup.has) {
+				throw new UnsupportedError(`has markup, but its base locale ${baseLocale} has none`);
+			}
+			for (const name of localeMarkup.names) {
+				if (!baseMarkup.names.has(name)) {
+					throw new UnsupportedError(
+						`uses markup element {#${name}}, absent from its base locale ${baseLocale}`,
+					);
+				}
+			}
+		});
+	}
+
+	const imports = new ModuleImports({ functions, prefix: rootPrefix(path) });
+	imports.usesMarkup = baseMarkup.has;
+	const bodyFor = (locale: string, message: Mf2.Message): string =>
+		inMessage(path, locale, () =>
+			compileBody(message, {
+				bindings: new Map(),
+				declarations: buildDeclarations(message.declarations),
+				imports,
+				locals: buildLocals(message.declarations),
+				locale,
+				parts: baseMarkup.has,
+				registry,
+			}),
+		);
+
+	const branches: string[] = [];
+	for (const [locale, message] of messages) {
+		if (locale !== baseLocale) {
+			branches.push(`case ${JSON.stringify(locale)}: { ${bodyFor(locale, message)} }`);
+		}
+	}
+	const baseBody = bodyFor(baseLocale, base);
+
+	let body: string;
+	if (branches.length === 0) {
+		body = baseBody;
+	} else {
+		imports.usesLocale = true;
+		body = `switch (options?.locale ?? LOCALE) { ${branches.join(' ')} } ${baseBody}`;
+	}
+
+	const inputs = [...inMessage(path, baseLocale, () => collectInputs(base, baseKeys, imports))].toSorted(
+		([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+	);
+	// keep options in the second slot even when the message has no inputs.
+	// input aliases become bindings that minifiers can rename.
+	const params =
+		inputs.length > 0
+			? `{ ${inputs.map(([key]) => `${key}: _v_${key}`).join(', ')} }: { ${inputs.map(([key, type]) => `${key}: ${type}`).join('; ')} }`
+			: '_params?: Record<string, never>';
+	const signature = `${params}, options?: MessageOptions`;
+
+	const name = localName(path);
+	const returnType = baseMarkup.has ? 'MarkupPart[]' : 'string';
+	const fn = `const ${name} = (${signature}): ${returnType} => { ${body} };`;
+	const exported = `export { ${name} as ${JSON.stringify(dottedKey(path))} };`;
+	return { content: format(`${imports.render()} ${fn} ${exported}`), warnings };
+};

@@ -1,0 +1,17 @@
+@locale en
+---
+day = {$d :date}
+clock = {$d :time}
+stamp = {$d :datetime}
+longdate = {$d :date fields=year-month-day-weekday length=long}
+seconds = {$d :time precision=second}
+rounded = {$n :number maximumFractionDigits=0}
+plain = {$n :number useGrouping=never}
+signed = {$n :number signDisplay=always}
+rank =
+  .input {$n :number select=ordinal}
+  .match $n
+  one {{{$n}st}}
+  two {{{$n}nd}}
+  few {{{$n}rd}}
+  *   {{{$n}th}}

@@ -1,0 +1,18 @@
+@locale fr
+---
+greeting = Bonjour !
+welcome = Bienvenue, {$name} !
+price = Total : {$amount :number minimumFractionDigits=2}
+unread =
+  .input {$count :integer}
+  .match $count
+  one {{Vous avez {$count} nouveau message.}}
+  *   {{Vous avez {$count} nouveaux messages.}}
+
+[account]
+role =
+  .input {$kind :string}
+  .match $kind
+  admin  {{Administrateur}}
+  invité {{Invité}}
+  *      {{Membre}}
