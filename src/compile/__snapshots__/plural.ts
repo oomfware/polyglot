@@ -6,7 +6,7 @@ import _i0 from '../intl/plural/en_1ms1xky.ts';
 import _i1 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const unread = (
+const _m_unread = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
@@ -22,7 +22,7 @@ const unread = (
 	}
 	return `You have ${_i1.value.format(_v_count)} new messages.`;
 };
-export { unread as "unread" };
+export { _m_unread as "unread" };
 
 // ===== intl/plural/en_1ms1xky.ts =====
 
@@ -42,13 +42,13 @@ export default lazy(() => numberFormat(
 	{ maximumFractionDigits: 0, style: "decimal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "unread" } from './unread.ts';
+export { "unread" } from './messages/unread.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -92,5 +92,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

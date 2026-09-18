@@ -10,7 +10,7 @@ import _i3 from '../intl/number/en_1vhykit.ts';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const count = ({ n: _v_n }: { n: number }, options?: MessageOptions): MarkupPart[] => {
+const _m_count = ({ n: _v_n }: { n: number }, options?: MessageOptions): MarkupPart[] => {
 	switch (localeOf(options)) {
 		case "fr": {
 			switch (_i0.value.select(_v_n)) {
@@ -48,7 +48,7 @@ const count = ({ n: _v_n }: { n: number }, options?: MessageOptions): MarkupPart
 		markup.text(" new items")
 	];
 };
-export { count as "count" };
+export { _m_count as "count" };
 
 // ===== messages/cta.ts =====
 
@@ -56,7 +56,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const cta = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+const _m_cta = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
 	switch (localeOf(options)) {
 		case "fr": {
 			return [
@@ -76,7 +76,7 @@ const cta = (_params?: Record<string, never>, options?: MessageOptions): MarkupP
 		markup.text(" to continue.")
 	];
 };
-export { cta as "cta" };
+export { _m_cta as "cta" };
 
 // ===== messages/docs.ts =====
 
@@ -84,7 +84,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const docs = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
+const _m_docs = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
 	switch (localeOf(options)) {
 		case "fr": {
 			return [
@@ -108,7 +108,7 @@ const docs = ({ url: _v_url }: { url: string }, options?: MessageOptions): Marku
 		markup.text(".")
 	];
 };
-export { docs as "docs" };
+export { _m_docs as "docs" };
 
 // ===== messages/notice.ts =====
 
@@ -116,7 +116,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const notice = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+const _m_notice = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
 	switch (localeOf(options)) {
 		case "fr": {
 			return [
@@ -132,14 +132,14 @@ const notice = (_params?: Record<string, never>, options?: MessageOptions): Mark
 		markup.text("stay tuned.")
 	];
 };
-export { notice as "notice" };
+export { _m_notice as "notice" };
 
 // ===== messages/profile.ts =====
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 
-const profile = (
+const _m_profile = (
 	{ url: _v_url }: { url: string | number },
 	options?: MessageOptions
 ): MarkupPart[] => {
@@ -151,7 +151,7 @@ const profile = (
 		markup.text(".")
 	];
 };
-export { profile as "profile" };
+export { _m_profile as "profile" };
 
 // ===== messages/tour.ts =====
 
@@ -159,7 +159,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const tour = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+const _m_tour = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
 	switch (localeOf(options)) {
 		case "fr": {
 			return [markup.text("Faites la visite guidée.")];
@@ -173,7 +173,7 @@ const tour = (_params?: Record<string, never>, options?: MessageOptions): Markup
 		markup.text(".")
 	];
 };
-export { tour as "tour" };
+export { _m_tour as "tour" };
 
 // ===== messages/update.ts =====
 
@@ -181,7 +181,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const update = (
+const _m_update = (
 	{ url: _v_url }: { url: string | number },
 	options?: MessageOptions
 ): MarkupPart[] => {
@@ -204,7 +204,7 @@ const update = (
 		markup.text(".")
 	];
 };
-export { update as "update" };
+export { _m_update as "update" };
 
 // ===== intl/plural/fr_1r1yoqg.ts =====
 
@@ -242,19 +242,19 @@ export default lazy(() => numberFormat(
 	{ maximumFractionDigits: 0, style: "decimal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "count" } from './count.ts';
-export { "cta" } from './cta.ts';
-export { "docs" } from './docs.ts';
-export { "notice" } from './notice.ts';
-export { "profile" } from './profile.ts';
-export { "tour" } from './tour.ts';
-export { "update" } from './update.ts';
+export { "count" } from './messages/count.ts';
+export { "cta" } from './messages/cta.ts';
+export { "docs" } from './messages/docs.ts';
+export { "notice" } from './messages/notice.ts';
+export { "profile" } from './messages/profile.ts';
+export { "tour" } from './messages/tour.ts';
+export { "update" } from './messages/update.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -298,5 +298,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

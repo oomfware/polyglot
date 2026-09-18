@@ -11,11 +11,15 @@ import {
 	resolvePluralSelector,
 	UnsupportedError,
 } from './functions.ts';
-import { dottedKey, localName, propertyKey, rootPrefix } from './identifier.ts';
+import { bindingName, dottedKey, localName, propertyKey, quote, rootPrefix } from './identifier.ts';
 import { type IntlInstance, IntlRegistry } from './intl.ts';
 
 const escapeTemplate = (text: string): string =>
 	text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+
+const inputBinding = (name: string): string => bindingName('_v_', name);
+
+const localBinding = (name: string): string => bindingName('_l_', name);
 
 const tsType = (fn: Mf2.FunctionRef | undefined, imports: ModuleImports): string => {
 	if (fn === undefined) {
@@ -94,7 +98,7 @@ class ModuleImports {
 		}
 		const name = `_i${this.#names.size}`;
 		this.#names.set(instance.path, name);
-		this.#lines.push(`import ${name} from '${this.#prefix}${instance.path}';`);
+		this.#lines.push(`import ${name} from ${quote(this.#prefix + instance.path)};`);
 		return name;
 	}
 
@@ -105,7 +109,7 @@ class ModuleImports {
 			lines.push(`import * as markup from '@oomfware/polyglot/runtime-markup';`);
 		}
 		if (this.usesLocale) {
-			lines.push(`import { localeOf } from '${this.#prefix}runtime.ts';`);
+			lines.push(`import { localeOf } from ${quote(`${this.#prefix}runtime.ts`)};`);
 		}
 		if (this.#functionNames.size > 0) {
 			// MF2 names like `ns:fn` need string export names.
@@ -113,7 +117,7 @@ class ModuleImports {
 				this.#functionNames,
 				([name, alias]) => `${propertyKey(name)} as ${alias}`,
 			);
-			lines.push(`import { ${specifiers.join(', ')} } from '${this.#functions}';`);
+			lines.push(`import { ${specifiers.join(', ')} } from ${quote(this.#functions!)};`);
 		}
 		return lines.toSorted().join('\n');
 	}
@@ -184,7 +188,7 @@ const operand = (
 ): string => {
 	const arg = rawArg(expr, ctx);
 	if (arg?.type === 'variable') {
-		return `_v_${arg.name}`;
+		return inputBinding(arg.name);
 	}
 	if (arg?.type === 'literal') {
 		switch (family) {
@@ -367,8 +371,8 @@ const compileLeaf = (pattern: Mf2.Pattern, ctx: Context): string => {
 	for (const [name, count] of counts) {
 		if (count > 1) {
 			const code = compileExpression(ctx.declarations.get(name)!, ctx);
-			setup.push(`const _l_${name} = ${code};`);
-			bindings.set(name, `_l_${name}`);
+			setup.push(`const ${localBinding(name)} = ${code};`);
+			bindings.set(name, localBinding(name));
 		}
 	}
 
@@ -808,7 +812,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	// input aliases become bindings that minifiers can rename.
 	const params =
 		inputs.length > 0
-			? `{ ${inputs.map(([key]) => `${key}: _v_${key}`).join(', ')} }: { ${inputs.map(([key, type]) => `${key}: ${type}`).join('; ')} }`
+			? `{ ${inputs.map(([key]) => `${propertyKey(key)}: ${inputBinding(key)}`).join(', ')} }: { ${inputs.map(([key, type]) => `${propertyKey(key)}: ${type}`).join('; ')} }`
 			: '_params?: Record<string, never>';
 	const signature = `${params}, options?: MessageOptions`;
 

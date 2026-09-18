@@ -5,7 +5,7 @@ import { parseMessage } from '../message/parse.ts';
 import type { Resource } from '../resource/data-model.ts';
 import { formatId, parseResource } from '../resource/parse.ts';
 
-import { dottedKey, messagePath, messageSpecifier } from './identifier.ts';
+import { dottedKey, messagePath, messageSpecifier, quote } from './identifier.ts';
 import { intlModule, IntlRegistry } from './intl.ts';
 import {
 	compileMessage,
@@ -217,7 +217,7 @@ export const localeOf = (options: { locale?: string } | undefined): Locale =>
 
 const indexModule = (groups: MessageGroup[]): string =>
 	`${groups
-		.map(({ path }) => `export { ${JSON.stringify(dottedKey(path))} } from '${messageSpecifier(path)}';`)
+		.map(({ path }) => `export { ${JSON.stringify(dottedKey(path))} } from ${quote(messageSpecifier(path))};`)
 		.join('\n')}\n`;
 
 /**
@@ -282,12 +282,13 @@ export const compile = (options: CompileOptions): CompileResult => {
 		files.push({ content: format(intlModule(instance)), path: instance.path });
 	}
 
+	// keep support modules outside messages/ to avoid filename collisions.
 	files.push(
-		{ content: format(indexModule(groups)), path: 'messages/_index.ts' },
-		{ content: format(`export * as m from './messages/_index.ts';`), path: 'messages.ts' },
+		{ content: format(indexModule(groups)), path: '_messages.ts' },
+		{ content: format(`export * as m from './_messages.ts';`), path: 'messages.ts' },
 		{ content: format(runtimeModule(baseLocale, locales)), path: 'runtime.ts' },
 		{
-			content: format(`export * as m from './messages/_index.ts'; export * from './runtime.ts';`),
+			content: format(`export * as m from './_messages.ts'; export * from './runtime.ts';`),
 			path: 'index.ts',
 		},
 	);

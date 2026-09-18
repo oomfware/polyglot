@@ -4,7 +4,7 @@
 
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const role = (
+const _m_role = (
 	{ kind: _v_kind }: { kind: "admin" | "guest" | (string & {}) },
 	options?: MessageOptions
 ): string => {
@@ -18,15 +18,15 @@ const role = (
 	}
 	return "Member";
 };
-export { role as "role" };
+export { _m_role as "role" };
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "role" } from './role.ts';
+export { "role" } from './messages/role.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -70,5 +70,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

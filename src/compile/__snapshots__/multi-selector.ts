@@ -5,7 +5,7 @@
 import _i0 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const cell = (
+const _m_cell = (
 	{ column: _v_column, row: _v_row }: { column: number; row: number },
 	options?: MessageOptions
 ): string => {
@@ -21,7 +21,7 @@ const cell = (
 	}
 	return `row ${_i0.value.format(_v_row)}, column ${_i0.value.format(_v_column)}`;
 };
-export { cell as "cell" };
+export { _m_cell as "cell" };
 
 // ===== messages/tasks.ts =====
 
@@ -29,7 +29,7 @@ import _i0 from '../intl/plural/en_1ms1xky.ts';
 import _i1 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const tasks = (
+const _m_tasks = (
 	{ count: _v_count, role: _v_role }: {
 		count: number;
 		role: "admin" | (string & {})
@@ -53,7 +53,7 @@ const tasks = (
 	}
 	return `You have ${_i1.value.format(_v_count)} tasks.`;
 };
-export { tasks as "tasks" };
+export { _m_tasks as "tasks" };
 
 // ===== intl/number/en_1vhykit.ts =====
 
@@ -73,14 +73,14 @@ export default lazy(() => pluralRules(
 	{ maximumFractionDigits: 0, type: "cardinal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "cell" } from './cell.ts';
-export { "tasks" } from './tasks.ts';
+export { "cell" } from './messages/cell.ts';
+export { "tasks" } from './messages/tasks.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -124,5 +124,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

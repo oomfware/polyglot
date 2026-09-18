@@ -4,21 +4,21 @@
 
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const welcome = (
+const _m_welcome = (
 	{ name: _v_name }: { name: string | number },
 	options?: MessageOptions
 ): string => {
 	return `Welcome, ${_v_name}!`;
 };
-export { welcome as "welcome" };
+export { _m_welcome as "welcome" };
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "welcome" } from './welcome.ts';
+export { "welcome" } from './messages/welcome.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -62,5 +62,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

@@ -5,13 +5,13 @@
 import _i0 from '../intl/number/en_1xkjpa5.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const price = (
+const _m_price = (
 	{ amount: _v_amount }: { amount: number },
 	options?: MessageOptions
 ): string => {
 	return `Total: ${_i0.value.format(_v_amount)}`;
 };
-export { price as "price" };
+export { _m_price as "price" };
 
 // ===== intl/number/en_1xkjpa5.ts =====
 
@@ -22,13 +22,13 @@ export default lazy(() => numberFormat(
 	{ minimumFractionDigits: 2, style: "decimal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "price" } from './price.ts';
+export { "price" } from './messages/price.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -72,5 +72,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

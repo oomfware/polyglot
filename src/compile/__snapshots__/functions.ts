@@ -6,7 +6,7 @@ import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 import { relativetime as _f0 } from '../functions.ts';
 
-const ago = (
+const _m_ago = (
 	{ days: _v_days }: { days: CustomValue<typeof _f0> },
 	options?: MessageOptions
 ): string => {
@@ -17,14 +17,14 @@ const ago = (
 	}
 	return `Posted ${_f0.format(_v_days, { unit: "day" }, "en")}`;
 };
-export { ago as "ago" };
+export { _m_ago as "ago" };
 
 // ===== messages/joined.ts =====
 
 import type { CustomOptions, CustomValue, MessageOptions } from '@oomfware/polyglot';
 import { relativetime as _f0 } from '../functions.ts';
 
-const joined = (
+const _m_joined = (
 	{ name: _v_name, unit: _v_unit, value: _v_value }: {
 		name: string | number;
 		unit: CustomOptions<typeof _f0>["unit"];
@@ -39,20 +39,20 @@ const joined = (
 	);
 	return `${_v_name} joined ${_l_relative}, ${_l_relative} to be exact`;
 };
-export { joined as "joined" };
+export { _m_joined as "joined" };
 
 // ===== messages/shouted.ts =====
 
 import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
 import { "text:shout" as _f0 } from '../functions.ts';
 
-const shouted = (
+const _m_shouted = (
 	{ word: _v_word }: { word: CustomValue<typeof _f0> },
 	options?: MessageOptions
 ): string => {
 	return `${_f0.format(_v_word, {}, "en")}!`;
 };
-export { shouted as "shouted" };
+export { _m_shouted as "shouted" };
 
 // ===== messages/spelling.ts =====
 
@@ -61,7 +61,7 @@ import _i1 from '../intl/number/en_1vhykit.ts';
 import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
 import { dialect as _f0 } from '../functions.ts';
 
-const spelling = (
+const _m_spelling = (
 	{ lang: _v_lang, n: _v_n }: { lang: CustomValue<typeof _f0>; n: number },
 	options?: MessageOptions
 ): string => {
@@ -83,7 +83,7 @@ const spelling = (
 	}
 	return `${_i1.value.format(_v_n)} things`;
 };
-export { spelling as "spelling" };
+export { _m_spelling as "spelling" };
 
 // ===== intl/plural/en_1ms1xky.ts =====
 
@@ -103,16 +103,16 @@ export default lazy(() => numberFormat(
 	{ maximumFractionDigits: 0, style: "decimal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "ago" } from './ago.ts';
-export { "joined" } from './joined.ts';
-export { "shouted" } from './shouted.ts';
-export { "spelling" } from './spelling.ts';
+export { "ago" } from './messages/ago.ts';
+export { "joined" } from './messages/joined.ts';
+export { "shouted" } from './messages/shouted.ts';
+export { "spelling" } from './messages/spelling.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -156,5 +156,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

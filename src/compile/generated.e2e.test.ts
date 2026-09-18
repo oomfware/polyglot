@@ -128,6 +128,41 @@ describe('locale resolution', () => {
 	});
 });
 
+describe('hostile names', () => {
+	let m: Generated['m'];
+
+	beforeAll(async () => {
+		({ m } = await buildAndImport('.e2e-tmp-names', [
+			{
+				path: 'en.poly',
+				text: [
+					'@locale en',
+					'---',
+					'default = {$first-name} {$first_name} {$user.name}',
+					'LOCALE = locale',
+					'markup = {#b}bold{/b}',
+					"it's = quoted",
+					'con = device',
+					'',
+				].join('\n'),
+			},
+			{ path: 'fr.poly', text: '@locale fr\n---\nLOCALE = langue\n' },
+		]));
+	});
+
+	afterAll(() => {
+		cleanup('.e2e-tmp-names');
+	});
+
+	it('generates valid modules for reserved words, clashing names, and non-identifier variables', () => {
+		expect(m['default']({ 'first-name': 'a', first_name: 'b', 'user.name': 'c' })).toBe('a b c');
+		expect(m['LOCALE']()).toBe('locale');
+		expect(partsToString(m['markup']() as unknown as MarkupPart[])).toBe('bold');
+		expect(m["it's"]()).toBe('quoted');
+		expect(m['con']()).toBe('device');
+	});
+});
+
 describe('multiple selectors', () => {
 	let m: Generated['m'];
 

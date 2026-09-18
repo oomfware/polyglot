@@ -5,14 +5,14 @@
 import _i0 from '../intl/number/en_1xkjpa5.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const balance = (
+const _m_balance = (
 	{ amount: _v_amount }: { amount: number },
 	options?: MessageOptions
 ): string => {
 	const _l_money = _i0.value.format(_v_amount);
 	return `Balance: ${_l_money} (pending ${_l_money})`;
 };
-export { balance as "balance" };
+export { _m_balance as "balance" };
 
 // ===== messages/basket.ts =====
 
@@ -20,7 +20,7 @@ import _i0 from '../intl/plural/en_1ms1xky.ts';
 import _i1 from '../intl/number/en_1a0wu7q.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const basket = (
+const _m_basket = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
@@ -33,19 +33,19 @@ const basket = (
 	const _l_n = _i1.value.format(_v_count);
 	return `${_l_n} items, ${_l_n} remaining`;
 };
-export { basket as "basket" };
+export { _m_basket as "basket" };
 
 // ===== messages/greeting.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const greeting = (
+const _m_greeting = (
 	{ name: _v_name }: { name: string | number },
 	options?: MessageOptions
 ): string => {
 	return `Hi ${_v_name}, welcome back ${_v_name}!`;
 };
-export { greeting as "greeting" };
+export { _m_greeting as "greeting" };
 
 // ===== messages/likes.ts =====
 
@@ -53,7 +53,10 @@ import _i0 from '../intl/plural/en_1c6491l.ts';
 import _i1 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const likes = ({ count: _v_count }: { count: number }, options?: MessageOptions): string => {
+const _m_likes = (
+	{ count: _v_count }: { count: number },
+	options?: MessageOptions
+): string => {
 	switch (_i0.value.select(_v_count)) {
 		case "one": {
 			return `${_i1.value.format(_v_count)} like`;
@@ -61,20 +64,20 @@ const likes = ({ count: _v_count }: { count: number }, options?: MessageOptions)
 	}
 	return `${_i1.value.format(_v_count)} likes`;
 };
-export { likes as "likes" };
+export { _m_likes as "likes" };
 
 // ===== messages/pending.ts =====
 
 import _i0 from '../intl/number/en_1xkjpa5.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const pending = (
+const _m_pending = (
 	{ amount: _v_amount }: { amount: number },
 	options?: MessageOptions
 ): string => {
 	return `Pending: ${_i0.value.format(_v_amount)}`;
 };
-export { pending as "pending" };
+export { _m_pending as "pending" };
 
 // ===== messages/requests.ts =====
 
@@ -82,7 +85,7 @@ import _i0 from '../intl/plural/en_1c6491l.ts';
 import _i1 from '../intl/number/en_1a0wu7q.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const requests = (
+const _m_requests = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
@@ -98,7 +101,7 @@ const requests = (
 	}
 	return `${_i1.value.format(_v_count)} requests`;
 };
-export { requests as "requests" };
+export { _m_requests as "requests" };
 
 // ===== messages/rounded.ts =====
 
@@ -106,22 +109,25 @@ import _i0 from '../intl/number/en_1xkjpa5.ts';
 import _i1 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const rounded = (
+const _m_rounded = (
 	{ value: _v_value }: { value: number },
 	options?: MessageOptions
 ): string => {
 	return `${_i0.value.format(_v_value)} is about ${_i1.value.format(_v_value)}`;
 };
-export { rounded as "rounded" };
+export { _m_rounded as "rounded" };
 
 // ===== messages/welcome.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const welcome = ({ name: _v_name }: { name: string }, options?: MessageOptions): string => {
+const _m_welcome = (
+	{ name: _v_name }: { name: string },
+	options?: MessageOptions
+): string => {
 	return `Hi ${_v_name}, welcome back ${_v_name}!`;
 };
-export { welcome as "welcome" };
+export { _m_welcome as "welcome" };
 
 // ===== intl/number/en_1xkjpa5.ts =====
 
@@ -162,20 +168,20 @@ export default lazy(() => numberFormat(
 	{ maximumFractionDigits: 0, style: "decimal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "balance" } from './balance.ts';
-export { "basket" } from './basket.ts';
-export { "greeting" } from './greeting.ts';
-export { "likes" } from './likes.ts';
-export { "pending" } from './pending.ts';
-export { "requests" } from './requests.ts';
-export { "rounded" } from './rounded.ts';
-export { "welcome" } from './welcome.ts';
+export { "balance" } from './messages/balance.ts';
+export { "basket" } from './messages/basket.ts';
+export { "greeting" } from './messages/greeting.ts';
+export { "likes" } from './messages/likes.ts';
+export { "pending" } from './messages/pending.ts';
+export { "requests" } from './messages/requests.ts';
+export { "rounded" } from './messages/rounded.ts';
+export { "welcome" } from './messages/welcome.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -219,5 +225,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

@@ -5,40 +5,43 @@
 import _i0 from '../intl/datetime/en_565n87.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const clock = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
+const _m_clock = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_d)}`;
 };
-export { clock as "clock" };
+export { _m_clock as "clock" };
 
 // ===== messages/day.ts =====
 
 import _i0 from '../intl/datetime/en_1ystg23.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const day = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
+const _m_day = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_d)}`;
 };
-export { day as "day" };
+export { _m_day as "day" };
 
 // ===== messages/longdate.ts =====
 
 import _i0 from '../intl/datetime/en_1fgsam7.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const longdate = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
+const _m_longdate = (
+	{ d: _v_d }: { d: Date | number },
+	options?: MessageOptions
+): string => {
 	return `${_i0.value.format(_v_d)}`;
 };
-export { longdate as "longdate" };
+export { _m_longdate as "longdate" };
 
 // ===== messages/plain.ts =====
 
 import _i0 from '../intl/number/en_2dsdmx.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const plain = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
+const _m_plain = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_n)}`;
 };
-export { plain as "plain" };
+export { _m_plain as "plain" };
 
 // ===== messages/rank.ts =====
 
@@ -46,7 +49,7 @@ import _i0 from '../intl/plural/en_1o8i3gp.ts';
 import _i1 from '../intl/number/en_1a0wu7q.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const rank = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
+const _m_rank = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
 	switch (_i0.value.select(_v_n)) {
 		case "one": {
 			return `${_i1.value.format(_v_n)}st`;
@@ -60,47 +63,47 @@ const rank = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
 	}
 	return `${_i1.value.format(_v_n)}th`;
 };
-export { rank as "rank" };
+export { _m_rank as "rank" };
 
 // ===== messages/rounded.ts =====
 
 import _i0 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const rounded = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
+const _m_rounded = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_n)}`;
 };
-export { rounded as "rounded" };
+export { _m_rounded as "rounded" };
 
 // ===== messages/seconds.ts =====
 
 import _i0 from '../intl/datetime/en_h2644f.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const seconds = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
+const _m_seconds = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_d)}`;
 };
-export { seconds as "seconds" };
+export { _m_seconds as "seconds" };
 
 // ===== messages/signed.ts =====
 
 import _i0 from '../intl/number/en_sae7o5.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const signed = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
+const _m_signed = ({ n: _v_n }: { n: number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_n)}`;
 };
-export { signed as "signed" };
+export { _m_signed as "signed" };
 
 // ===== messages/stamp.ts =====
 
 import _i0 from '../intl/datetime/en_52stkh.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
-const stamp = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
+const _m_stamp = ({ d: _v_d }: { d: Date | number }, options?: MessageOptions): string => {
 	return `${_i0.value.format(_v_d)}`;
 };
-export { stamp as "stamp" };
+export { _m_stamp as "stamp" };
 
 // ===== intl/datetime/en_565n87.ts =====
 
@@ -192,21 +195,21 @@ export default lazy(() => dateTimeFormat(
 	}
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "clock" } from './clock.ts';
-export { "day" } from './day.ts';
-export { "longdate" } from './longdate.ts';
-export { "plain" } from './plain.ts';
-export { "rank" } from './rank.ts';
-export { "rounded" } from './rounded.ts';
-export { "seconds" } from './seconds.ts';
-export { "signed" } from './signed.ts';
-export { "stamp" } from './stamp.ts';
+export { "clock" } from './messages/clock.ts';
+export { "day" } from './messages/day.ts';
+export { "longdate" } from './messages/longdate.ts';
+export { "plain" } from './messages/plain.ts';
+export { "rank" } from './messages/rank.ts';
+export { "rounded" } from './messages/rounded.ts';
+export { "seconds" } from './messages/seconds.ts';
+export { "signed" } from './messages/signed.ts';
+export { "stamp" } from './messages/stamp.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -250,5 +253,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

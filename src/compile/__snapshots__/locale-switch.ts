@@ -5,7 +5,7 @@
 import type { MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../../runtime.ts';
 
-const account_role = (
+const _m_account_role = (
 	{ kind: _v_kind }: { kind: "admin" | (string & {}) },
 	options?: MessageOptions
 ): string => {
@@ -29,14 +29,14 @@ const account_role = (
 	}
 	return "Member";
 };
-export { account_role as "account.role" };
+export { _m_account_role as "account.role" };
 
 // ===== messages/greeting.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const greeting = (_params?: Record<string, never>, options?: MessageOptions): string => {
+const _m_greeting = (_params?: Record<string, never>, options?: MessageOptions): string => {
 	switch (localeOf(options)) {
 		case "fr": {
 			return "Bonjour !";
@@ -44,7 +44,7 @@ const greeting = (_params?: Record<string, never>, options?: MessageOptions): st
 	}
 	return "Hello!";
 };
-export { greeting as "greeting" };
+export { _m_greeting as "greeting" };
 
 // ===== messages/price.ts =====
 
@@ -53,7 +53,7 @@ import _i1 from '../intl/number/en_1xkjpa5.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const price = (
+const _m_price = (
 	{ amount: _v_amount }: { amount: number },
 	options?: MessageOptions
 ): string => {
@@ -64,7 +64,7 @@ const price = (
 	}
 	return `Total: ${_i1.value.format(_v_amount)}`;
 };
-export { price as "price" };
+export { _m_price as "price" };
 
 // ===== messages/unread.ts =====
 
@@ -75,7 +75,7 @@ import _i3 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const unread = (
+const _m_unread = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
@@ -101,14 +101,14 @@ const unread = (
 	}
 	return `You have ${_i3.value.format(_v_count)} new messages.`;
 };
-export { unread as "unread" };
+export { _m_unread as "unread" };
 
 // ===== messages/welcome.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const welcome = (
+const _m_welcome = (
 	{ name: _v_name }: { name: string | number },
 	options?: MessageOptions
 ): string => {
@@ -119,7 +119,7 @@ const welcome = (
 	}
 	return `Welcome, ${_v_name}!`;
 };
-export { welcome as "welcome" };
+export { _m_welcome as "welcome" };
 
 // ===== intl/number/fr_bsx7v9.ts =====
 
@@ -175,17 +175,17 @@ export default lazy(() => numberFormat(
 	{ maximumFractionDigits: 0, style: "decimal" }
 ));
 
-// ===== messages/_index.ts =====
+// ===== _messages.ts =====
 
-export { "account.role" } from './account/role.ts';
-export { "greeting" } from './greeting.ts';
-export { "price" } from './price.ts';
-export { "unread" } from './unread.ts';
-export { "welcome" } from './welcome.ts';
+export { "account.role" } from './messages/account/role.ts';
+export { "greeting" } from './messages/greeting.ts';
+export { "price" } from './messages/price.ts';
+export { "unread" } from './messages/unread.ts';
+export { "welcome" } from './messages/welcome.ts';
 
 // ===== messages.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
@@ -229,5 +229,5 @@ export const localeOf = (options: { locale?: string } | undefined): Locale => op
 
 // ===== index.ts =====
 
-export * as m from './messages/_index.ts';
+export * as m from './_messages.ts';
 export * from './runtime.ts';

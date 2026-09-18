@@ -246,7 +246,31 @@ describe('rejections', () => {
 	});
 });
 
-describe('locales', () => {
+describe('generated paths and names', () => {
+	it('keeps message files inside the messages directory', () => {
+		const files = Object.keys(build(['@locale en\n---\na/b = c\n[\\.\\.]\nx = a\n[con]\ny = b\n']));
+		expect(files.filter((path) => path.startsWith('messages/')).toSorted()).toEqual([
+			'messages/a~2f~b.ts',
+			'messages/con~/y.ts',
+			'messages/~2e~~2e~/x.ts',
+		]);
+	});
+
+	it('does not collide with support modules', () => {
+		const files = build(['@locale en\n---\n_index = a\nmessages = b\nruntime = c\n']);
+		expect(files['messages/_index.ts']).toContain('"_index"');
+		expect(files['_messages.ts']).toContain(`from './messages/_index.ts'`);
+	});
+
+	it('encodes quotes in message filenames', () => {
+		expect(build(["@locale en\n---\nit's = a\n"])['_messages.ts']).toContain(`from './messages/it~27~s.ts'`);
+	});
+
+	it('quotes the functions module specifier', () => {
+		const files = build(['@locale en\n---\nm = {$x :fn}\n'], "./it's.ts");
+		expect(files['messages/m.ts']).toContain(`from '../it\\'s.ts'`);
+	});
+
 	it('canonicalizes locale tags', () => {
 		const files = build(['@locale en\n---\nm = hi\n', '@locale PT-br\n---\nm = oi\n']);
 		expect(files['runtime.ts']).toContain(`export type Locale = "en" | "pt-BR";`);
