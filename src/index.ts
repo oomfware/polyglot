@@ -17,6 +17,9 @@ export interface FunctionContext {
 /**
  * a custom MF2 function, exported by name from the functions module. implement `format` to use it
  * in a placeholder and `select` to use it as a selector.
+ *
+ * re-annotation with the same function merges options; new options override inherited ones.
+ * re-annotation with a different function is a compile error.
  */
 export interface CustomFunction<V = unknown, O extends object = object> {
 	/**

@@ -48,7 +48,6 @@ interface Context {
 	bindings: Map<string, string>;
 	declarations: Map<string, Mf2.Expression>;
 	imports: ModuleImports;
-	locals: Set<string>;
 	locale: string;
 	parts: boolean;
 	registry: IntlRegistry;
@@ -150,55 +149,81 @@ const buildDeclarations = (declarations: Mf2.Declaration[]): Map<string, Mf2.Exp
 	return map;
 };
 
-const buildLocals = (declarations: Mf2.Declaration[]): Set<string> => {
-	const locals = new Set<string>();
-	for (const declaration of declarations) {
-		if (declaration.type !== 'input') {
-			locals.add(declaration.name);
-		}
+// #region expression resolution
+
+interface Resolution {
+	/** the operand after resolving declarations. */
+	arg: Mf2.Literal | Mf2.VariableRef | undefined;
+	/** the annotation with inherited options. */
+	fn: Mf2.FunctionRef | undefined;
+	/**
+	 * the annotated declaration whose formatted value an unannotated reference can reuse.
+	 */
+	owner: string | undefined;
+}
+
+const withOptions = (fn: Mf2.FunctionRef, inherited: Mf2.Options | undefined): Mf2.FunctionRef => ({
+	...fn,
+	options: { ...inherited, ...fn.options },
+});
+
+const compose = (inner: Resolution & { fn: Mf2.FunctionRef }, fn: Mf2.FunctionRef): Resolution => {
+	const from = familyOf(inner.fn.name);
+	const to = familyOf(fn.name);
+	const base = { arg: inner.arg, owner: undefined };
+	if (from === 'custom' && fn.name !== inner.fn.name) {
+		// custom functions expose formatted strings, not values another function can re-annotate.
+		throw new UnsupportedError(`a :${inner.fn.name} value cannot be re-annotated with :${fn.name}`, fn);
 	}
-	return locals;
+	// custom, number, and date/time functions inherit the options of a value they re-annotate.
+	if (fn.name === inner.fn.name || (from === to && to !== 'custom' && to !== 'string')) {
+		return { ...base, fn: withOptions(fn, inner.fn.options) };
+	}
+	return { ...base, fn };
 };
 
-// follow unannotated aliases while tolerating invalid cycles.
-const resolveExpression = (
-	expr: Mf2.Expression,
-	declarations: Map<string, Mf2.Expression>,
-): { arg: Mf2.Literal | Mf2.VariableRef | undefined; fn: Mf2.FunctionRef | undefined } => {
-	if (expr.functionRef !== undefined) {
-		return { arg: expr.arg, fn: expr.functionRef };
+// an `.input` self-reference ends resolution at the caller's value.
+const resolveExpression = (expr: Mf2.Expression, ctx: Context, seen = new Set<string>()): Resolution => {
+	const { arg, functionRef: fn } = expr;
+	const declaration =
+		arg?.type === 'variable' && !seen.has(arg.name) ? ctx.declarations.get(arg.name) : undefined;
+	if (arg?.type !== 'variable' || declaration === undefined) {
+		return { arg, fn, owner: undefined };
 	}
-	let arg = expr.arg;
-	const seen = new Set<string>();
-	while (arg?.type === 'variable' && !seen.has(arg.name)) {
-		seen.add(arg.name);
-		const declaration = declarations.get(arg.name);
-		if (declaration === undefined) {
-			break;
-		}
-		if (declaration.functionRef !== undefined) {
-			return { arg: declaration.arg ?? arg, fn: declaration.functionRef };
-		}
-		if (declaration.arg === undefined) {
-			break;
-		}
-		arg = declaration.arg;
+	seen.add(arg.name);
+	const inner = resolveExpression(declaration, ctx, seen);
+	if (fn === undefined) {
+		return { ...inner, owner: declaration.functionRef === undefined ? inner.owner : arg.name };
 	}
-	return { arg, fn: undefined };
+	if (inner.fn === undefined) {
+		return { arg: inner.arg, fn, owner: undefined };
+	}
+	return compose({ ...inner, fn: inner.fn }, fn);
 };
 
-// operands use a local's raw value, not its formatted output.
+const resolveVariable = (ref: Mf2.VariableRef, ctx: Context): Resolution =>
+	resolveExpression({ type: 'expression', arg: ref }, ctx);
+
+// option and markup values use a declaration's raw operand, not its formatted output.
 const rawArg = (
 	arg: Mf2.Literal | Mf2.VariableRef | undefined,
 	ctx: Context,
 ): Mf2.Literal | Mf2.VariableRef | undefined => {
 	const seen = new Set<string>();
-	while (arg?.type === 'variable' && ctx.locals.has(arg.name) && !seen.has(arg.name)) {
+	while (arg?.type === 'variable' && !seen.has(arg.name)) {
+		const declaration = ctx.declarations.get(arg.name);
+		if (declaration === undefined) {
+			break;
+		}
 		seen.add(arg.name);
-		arg = ctx.declarations.get(arg.name)?.arg;
+		arg = declaration.arg ?? arg;
 	}
 	return arg;
 };
+
+// #endregion
+
+// #region code generation
 
 const operand = (
 	expr: Mf2.Literal | Mf2.VariableRef | undefined,
@@ -227,20 +252,13 @@ const operand = (
 	throw new UnsupportedError('expression has neither an argument nor a function', undefined);
 };
 
-// only repeated formatted declarations benefit from hoisting.
+// reuse a formatted declaration referenced more than once in a pattern.
 const bindableDeclaration = (expr: Mf2.Expression, ctx: Context): string | undefined => {
-	if (
-		expr.functionRef !== undefined ||
-		expr.arg?.type !== 'variable' ||
-		!ctx.declarations.has(expr.arg.name)
-	) {
+	const { fn, owner } = resolveExpression(expr, ctx);
+	if (owner === undefined || fn === undefined) {
 		return undefined;
 	}
-	const { fn } = resolveExpression(expr, ctx.declarations);
-	if (fn === undefined) {
-		return undefined;
-	}
-	return familyOf(fn.name) === 'custom' || resolveFormatter(fn) !== 'string' ? expr.arg.name : undefined;
+	return familyOf(fn.name) === 'custom' || resolveFormatter(fn) !== 'string' ? owner : undefined;
 };
 
 const customOptions = (fn: Mf2.FunctionRef, ctx: Context): string => {
@@ -253,26 +271,18 @@ const customOptions = (fn: Mf2.FunctionRef, ctx: Context): string => {
 const customValue = (arg: Mf2.Literal | Mf2.VariableRef | undefined, ctx: Context): string =>
 	arg === undefined ? 'undefined' : operand(arg, 'string', ctx);
 
-const compileCustom = (
-	arg: Mf2.Literal | Mf2.VariableRef | undefined,
-	fn: Mf2.FunctionRef,
-	ctx: Context,
-): string =>
-	`${ctx.imports.useFunction(fn)}.format(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${ctx.imports.useContext(ctx.locale)})`;
-
 const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
-	if (expr.functionRef === undefined && expr.arg?.type === 'variable') {
-		const binding = ctx.bindings.get(expr.arg.name);
-		if (binding !== undefined) {
-			return binding;
-		}
+	const { arg, fn, owner } = resolveExpression(expr, ctx);
+	const binding = owner === undefined ? undefined : ctx.bindings.get(owner);
+	if (binding !== undefined) {
+		return binding;
 	}
-	const { arg, fn } = resolveExpression(expr, ctx.declarations);
 	if (fn === undefined) {
 		return operand(arg, 'string', ctx);
 	}
 	if (familyOf(fn.name) === 'custom') {
-		return compileCustom(arg, fn, ctx);
+		const alias = ctx.imports.useFunction(fn);
+		return `${alias}.format(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${ctx.imports.useContext(ctx.locale)})`;
 	}
 	const resolved = resolveFormatter(fn);
 	if (resolved === 'string') {
@@ -420,11 +430,7 @@ const selectorKeysAt = (message: Mf2.SelectMessage, level: number): Map<string, 
 
 const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInfo[] =>
 	message.selectors.map((ref, level): SelectorInfo => {
-		const declaration = ctx.declarations.get(ref.name);
-		const { arg, fn } =
-			declaration === undefined
-				? { arg: undefined, fn: undefined }
-				: resolveExpression(declaration, ctx.declarations);
+		const { arg, fn } = resolveVariable(ref, ctx);
 		if (fn === undefined) {
 			throw new UnsupportedError(`selector $${ref.name} has no function annotation`, ref);
 		}
@@ -898,7 +904,6 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 				bindings: new Map(),
 				declarations: buildDeclarations(sourced.message.declarations),
 				imports,
-				locals: buildLocals(sourced.message.declarations),
 				locale,
 				parts: hasMarkup,
 				registry,

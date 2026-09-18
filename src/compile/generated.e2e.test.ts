@@ -168,6 +168,34 @@ describe('hostile names', () => {
 	});
 });
 
+describe('number semantics', () => {
+	let m: Generated['m'];
+
+	beforeAll(async () => {
+		({ m } = await buildAndImport('.e2e-tmp-numbers', [
+			{
+				path: 'en.poly',
+				text: [
+					'@locale en',
+					'---',
+					'inherited =',
+					'  .local $a = {$n :number minimumFractionDigits=2}',
+					'  {{{$a :number}}}',
+					'',
+				].join('\n'),
+			},
+		]));
+	});
+
+	afterAll(() => {
+		cleanup('.e2e-tmp-numbers');
+	});
+
+	it('inherits options through a re-annotated local', () => {
+		expect(m['inherited']({ n: 1 })).toBe('1.00');
+	});
+});
+
 describe('multiple selectors', () => {
 	let m: Generated['m'];
 

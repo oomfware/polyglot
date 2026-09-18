@@ -275,6 +275,13 @@ describe('rejections', () => {
 		expect(() => build(['@locale en_US\n---\nm = hi\n'])).toThrow('invalid @locale "en_US"');
 		expect(() => compile({ baseLocale: 'not a tag', resources: [] })).toThrow('invalid base locale');
 	});
+
+	it('rejects re-annotating a custom function value with another function', () => {
+		const resources = sources(['@locale en\n---\nm =\n  .local $a = {$x :fn}\n  {{{$a :string}}}\n']);
+		expect(() => compile({ baseLocale: 'en', functions: './f.ts', resources })).toThrow(
+			'a :fn value cannot be re-annotated with :string',
+		);
+	});
 });
 
 describe('generated paths and names', () => {
@@ -310,6 +317,20 @@ describe('generated paths and names', () => {
 });
 
 describe('expression resolution', () => {
+	it('formats a local once when it is referenced directly and through an alias', () => {
+		const resources = sources([
+			'@locale en\n---\nm =\n  .local $a = {$x :fn}\n  .local $b = {$a}\n  {{{$a} {$b}}}\n',
+		]);
+		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
+		expect(file.content.match(/\.format\(/g)).toHaveLength(1);
+	});
+
+	it('merges options when a custom function re-annotates its own value', () => {
+		const resources = sources(['@locale en\n---\nm =\n  .local $a = {$x :fn a=1}\n  {{{$a :fn b=2}}}\n']);
+		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
+		expect(file.content).toContain('_f0.format(_v_x, { a: "1", b: "2" }, _c0)');
+	});
+
 	it('withholds reserved u: options from custom functions', () => {
 		const resources = sources(['@locale en\n---\nm = {$x :fn u:dir=rtl a=1}\n']);
 		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
