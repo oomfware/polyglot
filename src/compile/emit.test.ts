@@ -310,6 +310,12 @@ describe('generated paths and names', () => {
 });
 
 describe('expression resolution', () => {
+	it('withholds reserved u: options from custom functions', () => {
+		const resources = sources(['@locale en\n---\nm = {$x :fn u:dir=rtl a=1}\n']);
+		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
+		expect(file.content).toContain('_f0.format(_v_x, { a: "1" }, "en")');
+	});
+
 	it('types an input by every annotation applied to it', () => {
 		expect(compileOne('{$x} {$x :number}')).toContain('{ x: number }');
 		expect(compileOne('{$x :date} {$x :number}')).toContain('{ x: (Date | number) & number }');

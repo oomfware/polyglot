@@ -1,5 +1,5 @@
 import type { Model } from 'messageformat';
-import { MessageSyntaxError, validate } from 'messageformat';
+import { MessageSyntaxError, validate, visit } from 'messageformat';
 import { cstKey, messageFromCST, parseCST } from 'messageformat/cst';
 
 import { CompileError } from '../diagnostic.ts';
@@ -71,16 +71,30 @@ export const spanOf = (node: Spanned): Span | undefined => {
 	return cst === undefined ? undefined : { end: cst.end, start: cst.start };
 };
 
+const withoutUnicodeOptions = (options: Model.Options | undefined): Model.Options | undefined =>
+	options === undefined
+		? undefined
+		: Object.fromEntries(Object.entries(options).filter(([name]) => !name.startsWith('u:')));
+
 /**
  * parse and validate an MF2 message.
  * @param source the message source
- * @returns the message data model; use {@link spanOf} for node locations
+ * @returns the data model with unsupported reserved `u:` options removed; use {@link spanOf}
+ *   for node locations
  * @throws MessageParseError when the message is invalid, with a span relative to `source`
  */
 export const parseMessage = (source: string): Model.Message => {
 	try {
 		const message = messageFromCST(parseCST(source));
 		validate(message);
+		visit(message, {
+			functionRef(fn) {
+				fn.options = withoutUnicodeOptions(fn.options);
+			},
+			markup(markup) {
+				markup.options = withoutUnicodeOptions(markup.options);
+			},
+		});
 		return message;
 	} catch (error) {
 		if (error instanceof MessageSyntaxError) {
