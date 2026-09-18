@@ -36,11 +36,15 @@ export const dateTimeFormat = (locale: string, options?: Intl.DateTimeFormatOpti
 export const numberFormat = (locale: string, options?: Intl.NumberFormatOptions): Intl.NumberFormat =>
 	new Intl.NumberFormat(locale, options);
 
+/** plural-rules options, including the ES2023 rounding options TypeScript's lib omits. */
+export type PluralRulesOptions = Intl.PluralRulesOptions &
+	Pick<Intl.NumberFormatOptions, 'roundingIncrement' | 'roundingMode' | 'roundingPriority'>;
+
 /**
  * create an `Intl.PluralRules`.
  * @param locale the BCP 47 locale
  * @param options the plural-rules options
  * @returns the plural rules
  */
-export const pluralRules = (locale: string, options?: Intl.PluralRulesOptions): Intl.PluralRules =>
+export const pluralRules = (locale: string, options?: PluralRulesOptions): Intl.PluralRules =>
 	new Intl.PluralRules(locale, options);

@@ -178,9 +178,23 @@ describe('number semantics', () => {
 				text: [
 					'@locale en',
 					'---',
+					'whole = {$n :integer}',
+					'exact =',
+					'  .input {$n :integer}',
+					'  .match $n',
+					'  2 {{two}}',
+					'  * {{other}}',
 					'inherited =',
 					'  .local $a = {$n :number minimumFractionDigits=2}',
 					'  {{{$a :number}}}',
+					'fraction =',
+					'  .local $a = {$n :integer}',
+					'  {{{$a :number minimumFractionDigits=2}}}',
+					'floor =',
+					'  .input {$n :number maximumFractionDigits=0 roundingMode=floor}',
+					'  .match $n',
+					'  one {{{$n} one}}',
+					'  * {{{$n} other}}',
 					'',
 				].join('\n'),
 			},
@@ -191,8 +205,24 @@ describe('number semantics', () => {
 		cleanup('.e2e-tmp-numbers');
 	});
 
+	it('rounds :integer half up, like the reference implementation', () => {
+		expect(m['whole']({ n: 2.5 })).toBe('3');
+		expect(m['whole']({ n: -1.5 })).toBe('-1');
+	});
+
+	it('matches exact keys against the rounded :integer value', () => {
+		expect(m['exact']({ n: 1.6 })).toBe('two');
+		expect(m['exact']({ n: 2.4 })).toBe('two');
+		expect(m['exact']({ n: 2.5 })).toBe('other');
+	});
+
 	it('inherits options through a re-annotated local', () => {
 		expect(m['inherited']({ n: 1 })).toBe('1.00');
+		expect(m['fraction']({ n: 2.5 })).toBe('3.00');
+	});
+
+	it('selects the plural category of the formatted value', () => {
+		expect(m['floor']({ n: 1.9 })).toBe('1 one');
 	});
 });
 

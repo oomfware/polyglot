@@ -37,6 +37,8 @@ const NUMBER_STRING_OPTIONS = new Set([
 	'trailingZeroDisplay',
 	'useGrouping',
 ]);
+// plural selection must use the formatter's rounding rules.
+const PLURAL_OPTIONS = new Set([...NUMBER_DIGIT_OPTIONS, 'roundingMode', 'roundingPriority']);
 const DATE_FIELDS = new Set([
 	'day-weekday',
 	'month-day',
@@ -75,8 +77,9 @@ const enumerated = (name: string, value: Mf2.Literal | Mf2.VariableRef, allowed:
 
 const numberOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	const isInteger = fn.name === 'integer';
+	// match the `Math.round` used for exact-key selection, including negative ties.
 	const options: ResolvedOptions = isInteger
-		? { maximumFractionDigits: 0, style: 'decimal' }
+		? { maximumFractionDigits: 0, roundingMode: 'halfCeil', style: 'decimal' }
 		: { style: 'decimal' };
 	const numeric = isInteger ? INTEGER_NUMERIC_OPTIONS : NUMBER_DIGIT_OPTIONS;
 	const strings = isInteger ? INTEGER_STRING_OPTIONS : NUMBER_STRING_OPTIONS;
@@ -224,14 +227,11 @@ export const resolvePluralSelector = (fn: Mf2.FunctionRef): PluralSelector => {
 	const number = numberOptions(fn);
 	// exact matching does not use plural rules but still needs valid options.
 	const options: ResolvedOptions = { type: number.select === 'ordinal' ? 'ordinal' : 'cardinal' };
-	for (const name of NUMBER_DIGIT_OPTIONS) {
+	for (const name of PLURAL_OPTIONS) {
 		const value = number[name];
 		if (value !== undefined) {
 			options[name] = value;
 		}
-	}
-	if (fn.name === 'integer') {
-		options.maximumFractionDigits = 0;
 	}
 	return { exactOnly: number.select === 'exact', options };
 };

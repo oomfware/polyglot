@@ -60,8 +60,8 @@ export { _m_shouted as "shouted" };
 
 // ===== messages/spelling.ts =====
 
-import _i0 from '../intl/plural/en_1ms1xky.ts';
-import _i1 from '../intl/number/en_1vhykit.ts';
+import _i0 from '../intl/plural/en_17x3ue6.ts';
+import _i1 from '../intl/number/en_1ur2qpd.ts';
 import type { CustomValue, FunctionContext, MessageOptions } from '@oomfware/polyglot';
 import { dialect as _f0 } from '../functions.ts';
 
@@ -90,22 +90,22 @@ const _m_spelling = (
 };
 export { _m_spelling as "spelling" };
 
-// ===== intl/plural/en_1ms1xky.ts =====
+// ===== intl/plural/en_17x3ue6.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules(
 	"en",
-	{ maximumFractionDigits: 0, type: "cardinal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
 
-// ===== intl/number/en_1vhykit.ts =====
+// ===== intl/number/en_1ur2qpd.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => numberFormat(
 	"en",
-	{ maximumFractionDigits: 0, style: "decimal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
 
 // ===== _messages.ts =====

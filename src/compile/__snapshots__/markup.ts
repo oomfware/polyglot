@@ -3,10 +3,10 @@
 // ===== messages/count.ts =====
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
-import _i0 from '../intl/plural/fr_1r1yoqg.ts';
-import _i1 from '../intl/number/fr_9ahuuo.ts';
-import _i2 from '../intl/plural/en_1ms1xky.ts';
-import _i3 from '../intl/number/en_1vhykit.ts';
+import _i0 from '../intl/plural/fr_zr4rmf.ts';
+import _i1 from '../intl/number/fr_h8q5va.ts';
+import _i2 from '../intl/plural/en_17x3ue6.ts';
+import _i3 from '../intl/number/en_1ur2qpd.ts';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
@@ -206,40 +206,40 @@ const _m_update = (
 };
 export { _m_update as "update" };
 
-// ===== intl/plural/fr_1r1yoqg.ts =====
+// ===== intl/plural/fr_zr4rmf.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules(
 	"fr",
-	{ maximumFractionDigits: 0, type: "cardinal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
 
-// ===== intl/number/fr_9ahuuo.ts =====
+// ===== intl/number/fr_h8q5va.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => numberFormat(
 	"fr",
-	{ maximumFractionDigits: 0, style: "decimal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
 
-// ===== intl/plural/en_1ms1xky.ts =====
+// ===== intl/plural/en_17x3ue6.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules(
 	"en",
-	{ maximumFractionDigits: 0, type: "cardinal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
 
-// ===== intl/number/en_1vhykit.ts =====
+// ===== intl/number/en_1ur2qpd.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => numberFormat(
 	"en",
-	{ maximumFractionDigits: 0, style: "decimal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
 
 // ===== _messages.ts =====

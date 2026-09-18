@@ -363,4 +363,27 @@ describe('warnings', () => {
 			]
 		`);
 	});
+
+	it('warns about numeric keys that can never match', () => {
+		const { warnings } = compile({
+			baseLocale: 'en',
+			resources: sources([
+				'@locale en\n---\nm =\n  .input {$n :integer}\n  .match $n\n  1.0 {{a}}\n  1.5 {{b}}\n  1 {{c}}\n  * {{d}}\n',
+			]),
+		});
+		expect(warnings.map((warning) => `${warning.message}: ${warning.notes[0]}`)).toEqual([
+			`selector key "1.0" can never match: numeric keys match the value's canonical form, 1`,
+			'selector key "1.5" can never match: :integer rounds its operand to a whole number',
+		]);
+	});
+
+	it('warns about plural categories under select=exact', () => {
+		const { warnings } = compile({
+			baseLocale: 'en',
+			resources: sources([
+				'@locale en\n---\nm =\n  .input {$n :number select=exact}\n  .match $n\n  one {{a}}\n  * {{b}}\n',
+			]),
+		});
+		expect(warnings.map((warning) => warning.code)).toEqual(['unreachable-variant']);
+	});
 });

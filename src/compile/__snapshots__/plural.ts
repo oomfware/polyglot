@@ -2,15 +2,15 @@
 
 // ===== messages/unread.ts =====
 
-import _i0 from '../intl/plural/en_1ms1xky.ts';
-import _i1 from '../intl/number/en_1vhykit.ts';
+import _i0 from '../intl/plural/en_17x3ue6.ts';
+import _i1 from '../intl/number/en_1ur2qpd.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_unread = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
-	switch (_v_count) {
+	switch (Math.round(_v_count)) {
 		case 0: {
 			return "No new messages.";
 		}
@@ -24,22 +24,22 @@ const _m_unread = (
 };
 export { _m_unread as "unread" };
 
-// ===== intl/plural/en_1ms1xky.ts =====
+// ===== intl/plural/en_17x3ue6.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules(
 	"en",
-	{ maximumFractionDigits: 0, type: "cardinal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
 
-// ===== intl/number/en_1vhykit.ts =====
+// ===== intl/number/en_1ur2qpd.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => numberFormat(
 	"en",
-	{ maximumFractionDigits: 0, style: "decimal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
 
 // ===== _messages.ts =====

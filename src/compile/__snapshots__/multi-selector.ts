@@ -2,16 +2,16 @@
 
 // ===== messages/cell.ts =====
 
-import _i0 from '../intl/number/en_1vhykit.ts';
+import _i0 from '../intl/number/en_1ur2qpd.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_cell = (
 	{ column: _v_column, row: _v_row }: { column: number; row: number },
 	options?: MessageOptions
 ): string => {
-	switch (_v_row) {
+	switch (Math.round(_v_row)) {
 		case 1: {
-			switch (_v_column) {
+			switch (Math.round(_v_column)) {
 				case 1: {
 					return "the origin";
 				}
@@ -25,8 +25,8 @@ export { _m_cell as "cell" };
 
 // ===== messages/tasks.ts =====
 
-import _i0 from '../intl/plural/en_1ms1xky.ts';
-import _i1 from '../intl/number/en_1vhykit.ts';
+import _i0 from '../intl/plural/en_17x3ue6.ts';
+import _i1 from '../intl/number/en_1ur2qpd.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_tasks = (
@@ -55,22 +55,22 @@ const _m_tasks = (
 };
 export { _m_tasks as "tasks" };
 
-// ===== intl/number/en_1vhykit.ts =====
+// ===== intl/number/en_1ur2qpd.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => numberFormat(
 	"en",
-	{ maximumFractionDigits: 0, style: "decimal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
 
-// ===== intl/plural/en_1ms1xky.ts =====
+// ===== intl/plural/en_17x3ue6.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules(
 	"en",
-	{ maximumFractionDigits: 0, type: "cardinal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
 
 // ===== _messages.ts =====

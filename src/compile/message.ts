@@ -1,7 +1,7 @@
 import { format } from '@oomfware/kempt';
 
 import { CompileError, type Diagnostic, type SourceFile } from '../diagnostic.ts';
-import { type Mf2, spanOf } from '../message/parse.ts';
+import { type Mf2, type Spanned, spanOf } from '../message/parse.ts';
 import { mapSpan, type OffsetMap, type Span } from '../span.ts';
 
 import {
@@ -44,6 +44,14 @@ const UNANNOTATED_TYPE = 'string | number';
 const openUnion = (keys: Iterable<string>): string =>
 	Array.from(keys, (key) => JSON.stringify(key)).join(' | ') + ` | (string & {})`;
 
+interface WarningInput {
+	code: CompileWarning['code'];
+	label: string;
+	message: string;
+	node: Spanned;
+	notes: string[];
+}
+
 interface Context {
 	bindings: Map<string, string>;
 	declarations: Map<string, Mf2.Expression>;
@@ -51,6 +59,7 @@ interface Context {
 	locale: string;
 	parts: boolean;
 	registry: IntlRegistry;
+	warn: (warning: WarningInput) => void;
 }
 
 class ModuleImports {
@@ -160,6 +169,8 @@ interface Resolution {
 	 * the annotated declaration whose formatted value an unannotated reference can reuse.
 	 */
 	owner: string | undefined;
+	/** whether `:integer` rounds the operand, here or in a declaration it re-annotates. */
+	rounded: boolean;
 }
 
 const withOptions = (fn: Mf2.FunctionRef, inherited: Mf2.Options | undefined): Mf2.FunctionRef => ({
@@ -177,9 +188,10 @@ const compose = (inner: Resolution & { fn: Mf2.FunctionRef }, fn: Mf2.FunctionRe
 	}
 	// custom, number, and date/time functions inherit the options of a value they re-annotate.
 	if (fn.name === inner.fn.name || (from === to && to !== 'custom' && to !== 'string')) {
-		return { ...base, fn: withOptions(fn, inner.fn.options) };
+		const rounded = to === 'number' && (inner.rounded || fn.name === 'integer');
+		return { ...base, fn: withOptions(fn, inner.fn.options), rounded };
 	}
-	return { ...base, fn };
+	return { ...base, fn, rounded: fn.name === 'integer' };
 };
 
 // an `.input` self-reference ends resolution at the caller's value.
@@ -188,7 +200,7 @@ const resolveExpression = (expr: Mf2.Expression, ctx: Context, seen = new Set<st
 	const declaration =
 		arg?.type === 'variable' && !seen.has(arg.name) ? ctx.declarations.get(arg.name) : undefined;
 	if (arg?.type !== 'variable' || declaration === undefined) {
-		return { arg, fn, owner: undefined };
+		return { arg, fn, owner: undefined, rounded: fn?.name === 'integer' };
 	}
 	seen.add(arg.name);
 	const inner = resolveExpression(declaration, ctx, seen);
@@ -196,7 +208,7 @@ const resolveExpression = (expr: Mf2.Expression, ctx: Context, seen = new Set<st
 		return { ...inner, owner: declaration.functionRef === undefined ? inner.owner : arg.name };
 	}
 	if (inner.fn === undefined) {
-		return { arg: inner.arg, fn, owner: undefined };
+		return { arg: inner.arg, fn, owner: undefined, rounded: fn.name === 'integer' };
 	}
 	return compose({ ...inner, fn: inner.fn }, fn);
 };
@@ -252,6 +264,12 @@ const operand = (
 	throw new UnsupportedError('expression has neither an argument nor a function', undefined);
 };
 
+// `:integer` rounds through its formatter options; a re-annotation needs the operand pre-rounded.
+const numericOperand = ({ arg, fn, rounded }: Resolution, ctx: Context): string => {
+	const value = operand(arg, 'number', ctx);
+	return rounded && fn?.name !== 'integer' ? `Math.round(${value})` : value;
+};
+
 // reuse a formatted declaration referenced more than once in a pattern.
 const bindableDeclaration = (expr: Mf2.Expression, ctx: Context): string | undefined => {
 	const { fn, owner } = resolveExpression(expr, ctx);
@@ -272,7 +290,8 @@ const customValue = (arg: Mf2.Literal | Mf2.VariableRef | undefined, ctx: Contex
 	arg === undefined ? 'undefined' : operand(arg, 'string', ctx);
 
 const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
-	const { arg, fn, owner } = resolveExpression(expr, ctx);
+	const resolution = resolveExpression(expr, ctx);
+	const { arg, fn, owner } = resolution;
 	const binding = owner === undefined ? undefined : ctx.bindings.get(owner);
 	if (binding !== undefined) {
 		return binding;
@@ -289,7 +308,9 @@ const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
 		return operand(arg, 'string', ctx);
 	}
 	const instance = ctx.registry.intern(resolved.family, ctx.locale, resolved.options);
-	return `${ctx.imports.useIntl(instance)}.value.format(${operand(arg, resolved.family, ctx)})`;
+	const value =
+		resolved.family === 'number' ? numericOperand(resolution, ctx) : operand(arg, 'datetime', ctx);
+	return `${ctx.imports.useIntl(instance)}.value.format(${value})`;
 };
 
 const markupRecord = (
@@ -408,13 +429,28 @@ const compileLeaf = (pattern: Mf2.Pattern, ctx: Context): string => {
 	return [...setup, `return ${body};`].join(' ');
 };
 
+// #endregion
+
+// #region selection
+
 const renderSwitch = (head: string, cases: string[]): string => `switch (${head}) { ${cases.join(' ')} }`;
 
-const NUMERIC_KEY = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
+// MF2 number syntax, including exponents.
+const NUMBER_LITERAL = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$/;
 
 type SelectorInfo =
 	| { family: 'custom'; preferences: string; setup: string | undefined }
-	| { family: 'number' | 'string'; spec: PluralSelector | undefined; value: string };
+	| {
+			family: 'number';
+			/** keys that can never match. */
+			dead: Set<string>;
+			/** the value matched against numeric keys. */
+			exact: string;
+			spec: PluralSelector;
+			/** the value matched against plural categories. */
+			value: string;
+	  }
+	| { family: 'string'; exact: string };
 
 // keep the first occurrence of each key for diagnostics.
 const selectorKeysAt = (message: Mf2.SelectMessage, level: number): Map<string, Mf2.Literal> => {
@@ -428,33 +464,83 @@ const selectorKeysAt = (message: Mf2.SelectMessage, level: number): Map<string, 
 	return keys;
 };
 
+// number selectors match keys against `String(value)`, then plural categories.
+const unreachableReason = (key: string, spec: PluralSelector, round: boolean): string | undefined => {
+	if (!NUMBER_LITERAL.test(key)) {
+		return spec.exactOnly ? 'select=exact disables plural category keys' : undefined;
+	}
+	const value = Number(key);
+	if (String(value) !== key) {
+		return `numeric keys match the value's canonical form, ${String(value)}`;
+	}
+	if (round && !Number.isInteger(value)) {
+		return ':integer rounds its operand to a whole number';
+	}
+	return undefined;
+};
+
+const numberSelector = (
+	message: Mf2.SelectMessage,
+	level: number,
+	resolution: Resolution & { fn: Mf2.FunctionRef },
+	ctx: Context,
+): SelectorInfo => {
+	const spec = resolvePluralSelector(resolution.fn);
+	const dead = new Set<string>();
+	for (const [key, literal] of selectorKeysAt(message, level)) {
+		const reason = unreachableReason(key, spec, resolution.rounded);
+		if (reason !== undefined) {
+			dead.add(key);
+			ctx.warn({
+				code: 'unreachable-variant',
+				label: 'never matches',
+				message: `selector key ${JSON.stringify(key)} can never match`,
+				node: literal,
+				notes: [reason],
+			});
+		}
+	}
+	const raw = operand(resolution.arg, 'number', ctx);
+	return {
+		family: 'number',
+		dead,
+		exact: resolution.rounded ? `Math.round(${raw})` : raw,
+		spec,
+		value: numericOperand(resolution, ctx),
+	};
+};
+
 const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInfo[] =>
 	message.selectors.map((ref, level): SelectorInfo => {
-		const { arg, fn } = resolveVariable(ref, ctx);
+		const resolution = resolveVariable(ref, ctx);
+		const { arg, fn } = resolution;
 		if (fn === undefined) {
 			throw new UnsupportedError(`selector $${ref.name} has no function annotation`, ref);
 		}
-		const family = familyOf(fn.name);
-		if (family === 'custom') {
-			// MF2 ranks all keys per selector, independently of earlier selector matches.
-			const keys = selectorKeysAt(message, level);
-			const preferences = `_s${level}`;
-			// no ranking is needed when every key is *.
-			if (keys.size === 0) {
-				return { family, preferences, setup: undefined };
+		switch (familyOf(fn.name)) {
+			case 'custom': {
+				// MF2 ranks all keys per selector, independently of earlier selector matches.
+				const keys = selectorKeysAt(message, level);
+				const preferences = `_s${level}`;
+				// no ranking is needed when every key is *.
+				if (keys.size === 0) {
+					return { family: 'custom', preferences, setup: undefined };
+				}
+				const alias = ctx.imports.useFunction(fn);
+				const call = `${alias}.select(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${JSON.stringify([...keys.keys()])}, ${ctx.imports.useContext(ctx.locale)})`;
+				return { family: 'custom', preferences, setup: `const ${preferences} = ${call};` };
 			}
-			const alias = ctx.imports.useFunction(fn);
-			const call = `${alias}.select(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${JSON.stringify([...keys.keys()])}, ${ctx.imports.useContext(ctx.locale)})`;
-			return { family, preferences, setup: `const ${preferences} = ${call};` };
+			case 'datetime': {
+				break;
+			}
+			case 'number': {
+				return numberSelector(message, level, { ...resolution, fn }, ctx);
+			}
+			case 'string': {
+				return { family: 'string', exact: `String(${operand(arg, 'string', ctx)}).normalize()` };
+			}
 		}
-		if (family === 'datetime') {
-			throw new UnsupportedError(`:${fn.name} cannot be used as a selector`, fn);
-		}
-		return {
-			family,
-			spec: family === 'number' ? resolvePluralSelector(fn) : undefined,
-			value: operand(arg, family, ctx),
-		};
+		throw new UnsupportedError(`:${fn.name} cannot be used as a selector`, fn);
 	});
 
 // match exact keys, plural categories, then catch-alls at each selector level.
@@ -473,7 +559,7 @@ const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
 			const key = variant.keys[level];
 			if (key.type === '*') {
 				catchall.push(variant);
-			} else {
+			} else if (selector.family !== 'number' || !selector.dead.has(key.value)) {
 				const group = groups.get(key.value);
 				if (group === undefined) {
 					groups.set(key.value, [variant]);
@@ -490,30 +576,27 @@ const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
 
 		const blocks: string[] = [];
 
-		if (selector.family === 'custom') {
-			// if later selectors find no match, break out of the switch and try the next key.
-			if (groups.size > 0) {
-				const key = `_k${level}`;
-				const cases = [...groups].map(([value, group]) => renderCase(JSON.stringify(value), group));
-				blocks.push(`for (const ${key} of ${selector.preferences}) { ${renderSwitch(key, cases)} }`);
+		switch (selector.family) {
+			case 'custom': {
+				// if later selectors find no match, break out of the switch and try the next key.
+				if (groups.size > 0) {
+					const key = `_k${level}`;
+					const cases = [...groups].map(([value, group]) => renderCase(JSON.stringify(value), group));
+					blocks.push(`for (const ${key} of ${selector.preferences}) { ${renderSwitch(key, cases)} }`);
+				}
+				break;
 			}
-		} else {
-			const isNumber = selector.family === 'number';
-			const exact = [...groups].filter(([key]) => !isNumber || NUMERIC_KEY.test(key));
-			if (exact.length > 0) {
-				const head = isNumber ? selector.value : `String(${selector.value}).normalize()`;
-				blocks.push(
-					renderSwitch(
-						head,
-						exact.map(([key, group]) =>
-							renderCase(isNumber ? String(Number(key)) : JSON.stringify(key), group),
+			case 'number': {
+				const exact = [...groups].filter(([key]) => NUMBER_LITERAL.test(key));
+				if (exact.length > 0) {
+					blocks.push(
+						renderSwitch(
+							selector.exact,
+							exact.map(([key, group]) => renderCase(key, group)),
 						),
-					),
-				);
-			}
-
-			if (selector.spec !== undefined && !selector.spec.exactOnly) {
-				const category = [...groups].filter(([key]) => !NUMERIC_KEY.test(key));
+					);
+				}
+				const category = [...groups].filter(([key]) => !NUMBER_LITERAL.test(key));
 				if (category.length > 0) {
 					const plural = ctx.imports.useIntl(
 						ctx.registry.intern('plural', ctx.locale, selector.spec.options),
@@ -525,6 +608,14 @@ const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
 						),
 					);
 				}
+				break;
+			}
+			case 'string': {
+				if (groups.size > 0) {
+					const cases = [...groups].map(([key, group]) => renderCase(JSON.stringify(key), group));
+					blocks.push(renderSwitch(selector.exact, cases));
+				}
+				break;
 			}
 		}
 
@@ -543,6 +634,10 @@ const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
 	);
 	return [...setup, select(0, message.variants).code].join(' ');
 };
+
+// #endregion
+
+// #region message analysis
 
 const compileBody = (message: Mf2.Message, ctx: Context): string => {
 	if (message.type === 'select') {
@@ -580,13 +675,13 @@ const eachMarkup = (message: Mf2.Message, visit: (part: Mf2.Markup) => void): vo
 /** a reference to a caller-supplied variable. */
 interface InputUse {
 	ref: Mf2.VariableRef;
-	/** the function the reference is an operand or option of. */
+	/** the function receiving this reference as an operand or option. */
 	fn: Mf2.FunctionRef | undefined;
-	/** the option the reference is the value of, if any. */
+	/** the option name, if used as an option value. */
 	option: string | undefined;
 }
 
-// every reference that must come from the caller, in source order.
+// exclude locals from caller-supplied inputs.
 const inputUses = (message: Mf2.Message): InputUse[] => {
 	const locals = new Set(
 		message.declarations.flatMap((declaration) => (declaration.type === 'local' ? [declaration.name] : [])),
@@ -761,9 +856,11 @@ const collectInputs = (
 	return inputs;
 };
 
+// #endregion
+
 /** a non-fatal compilation diagnostic. */
 export interface CompileWarning extends Diagnostic {
-	code: 'untyped-selector-key';
+	code: 'unreachable-variant' | 'untyped-selector-key';
 	severity: 'warning';
 }
 
@@ -845,6 +942,19 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	});
 
 	const warnings: CompileWarning[] = [];
+	const warnIn =
+		(scope: MessageScope) =>
+		({ code, label, message, node, notes }: WarningInput): void => {
+			warnings.push({
+				code,
+				label,
+				message,
+				notes: [...notes, scopeNote(scope)],
+				severity: 'warning',
+				...located(scope, spanOf(node)),
+			});
+		};
+
 	// the base locale defines the public message type.
 	inMessage(scopeOf(baseLocale, base), () => checkNesting(base.message));
 	const baseMarkup = collectMarkup(base.message);
@@ -855,16 +965,16 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 			continue;
 		}
 		const scope = scopeOf(locale, sourced);
+		const warn = warnIn(scope);
 		for (const [name, keys] of selectorKeys(sourced.message)) {
 			for (const [value, key] of keys) {
 				if (baseKeys.get(name)?.has(value) !== true) {
-					warnings.push({
+					warn({
 						code: 'untyped-selector-key',
 						label: `not in $${name}'s input type`,
 						message: `selector key ${JSON.stringify(value)} is absent from the base locale ${baseLocale}`,
-						notes: [scopeNote(scope)],
-						severity: 'warning',
-						...located(scope, spanOf(key)),
+						node: key,
+						notes: [],
 					});
 				}
 			}
@@ -898,8 +1008,9 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	const hasMarkup = baseMarkup.first !== undefined;
 	const imports = new ModuleImports({ functions, prefix: rootPrefix(path) });
 	imports.usesMarkup = hasMarkup;
-	const bodyFor = (locale: string, sourced: SourcedMessage): string =>
-		inMessage(scopeOf(locale, sourced), () =>
+	const bodyFor = (locale: string, sourced: SourcedMessage): string => {
+		const scope = scopeOf(locale, sourced);
+		return inMessage(scope, () =>
 			compileBody(sourced.message, {
 				bindings: new Map(),
 				declarations: buildDeclarations(sourced.message.declarations),
@@ -907,8 +1018,10 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 				locale,
 				parts: hasMarkup,
 				registry,
+				warn: warnIn(scope),
 			}),
 		);
+	};
 
 	const branches: string[] = [];
 	for (const [locale, sourced] of messages) {

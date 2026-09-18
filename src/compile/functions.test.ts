@@ -135,8 +135,10 @@ describe('resolveFormatter', () => {
 	});
 
 	describe(':integer', () => {
-		it('defaults to a zero-fraction decimal style', () => {
-			expect(formatterOptions('integer')).toEqual({ maximumFractionDigits: 0, style: 'decimal' });
+		const INTEGER = { maximumFractionDigits: 0, roundingMode: 'halfCeil', style: 'decimal' };
+
+		it('defaults to a zero-fraction decimal style rounding half up', () => {
+			expect(formatterOptions('integer')).toEqual(INTEGER);
 		});
 
 		it('honours the integer-specific options', () => {
@@ -146,19 +148,12 @@ describe('resolveFormatter', () => {
 					minimumIntegerDigits: '2',
 					signDisplay: 'always',
 				}),
-			).toEqual({
-				maximumFractionDigits: 0,
-				maximumSignificantDigits: 3,
-				minimumIntegerDigits: 2,
-				signDisplay: 'always',
-				style: 'decimal',
-			});
+			).toEqual({ ...INTEGER, maximumSignificantDigits: 3, minimumIntegerDigits: 2, signDisplay: 'always' });
 		});
 
 		it('collapses useGrouping=never to false', () => {
 			expect(formatterOptions('integer', { useGrouping: 'never' })).toEqual({
-				maximumFractionDigits: 0,
-				style: 'decimal',
+				...INTEGER,
 				useGrouping: false,
 			});
 		});
@@ -170,14 +165,11 @@ describe('resolveFormatter', () => {
 					minimumFractionDigits: '2',
 					roundingMode: 'halfUp',
 				}),
-			).toEqual({ maximumFractionDigits: 0, style: 'decimal' });
+			).toEqual(INTEGER);
 		});
 
 		it('drops select from the formatter options', () => {
-			expect(formatterOptions('integer', { select: 'ordinal' })).toEqual({
-				maximumFractionDigits: 0,
-				style: 'decimal',
-			});
+			expect(formatterOptions('integer', { select: 'ordinal' })).toEqual(INTEGER);
 		});
 	});
 
@@ -387,8 +379,14 @@ describe('resolvePluralSelector', () => {
 	it('forces a zero-fraction cardinal selector for :integer', () => {
 		expect(resolvePluralSelector(fn('integer'))).toEqual({
 			exactOnly: false,
-			options: { maximumFractionDigits: 0, type: 'cardinal' },
+			options: { maximumFractionDigits: 0, roundingMode: 'halfCeil', type: 'cardinal' },
 		});
+	});
+
+	it('shares rounding options with the formatter', () => {
+		expect(
+			resolvePluralSelector(fn('number', { maximumFractionDigits: '0', roundingMode: 'floor' })).options,
+		).toEqual({ maximumFractionDigits: 0, roundingMode: 'floor', type: 'cardinal' });
 	});
 
 	it('propagates the digit options that steer plural category selection', () => {

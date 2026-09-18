@@ -16,7 +16,7 @@ export { _m_balance as "balance" };
 
 // ===== messages/basket.ts =====
 
-import _i0 from '../intl/plural/en_1ms1xky.ts';
+import _i0 from '../intl/plural/en_17x3ue6.ts';
 import _i1 from '../intl/number/en_1a0wu7q.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
@@ -26,11 +26,11 @@ const _m_basket = (
 ): string => {
 	switch (_i0.value.select(_v_count)) {
 		case "one": {
-			const _l_n = _i1.value.format(_v_count);
+			const _l_n = _i1.value.format(Math.round(_v_count));
 			return `${_l_n} item, ${_l_n} remaining`;
 		}
 	}
-	const _l_n = _i1.value.format(_v_count);
+	const _l_n = _i1.value.format(Math.round(_v_count));
 	return `${_l_n} items, ${_l_n} remaining`;
 };
 export { _m_basket as "basket" };
@@ -50,7 +50,7 @@ export { _m_greeting as "greeting" };
 // ===== messages/likes.ts =====
 
 import _i0 from '../intl/plural/en_1c6491l.ts';
-import _i1 from '../intl/number/en_1vhykit.ts';
+import _i1 from '../intl/number/en_1ur2qpd.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_likes = (
@@ -106,7 +106,7 @@ export { _m_requests as "requests" };
 // ===== messages/rounded.ts =====
 
 import _i0 from '../intl/number/en_1xkjpa5.ts';
-import _i1 from '../intl/number/en_1vhykit.ts';
+import _i1 from '../intl/number/en_1ur2qpd.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_rounded = (
@@ -138,13 +138,13 @@ export default lazy(() => numberFormat(
 	{ minimumFractionDigits: 2, style: "decimal" }
 ));
 
-// ===== intl/plural/en_1ms1xky.ts =====
+// ===== intl/plural/en_17x3ue6.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules(
 	"en",
-	{ maximumFractionDigits: 0, type: "cardinal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
 
 // ===== intl/number/en_1a0wu7q.ts =====
@@ -159,13 +159,13 @@ import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => pluralRules("en", { type: "cardinal" }));
 
-// ===== intl/number/en_1vhykit.ts =====
+// ===== intl/number/en_1ur2qpd.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default lazy(() => numberFormat(
 	"en",
-	{ maximumFractionDigits: 0, style: "decimal" }
+	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
 
 // ===== _messages.ts =====
