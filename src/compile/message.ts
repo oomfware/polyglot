@@ -14,8 +14,9 @@ import {
 import { bindingName, dottedKey, localName, propertyKey, quote, rootPrefix } from './identifier.ts';
 import { type IntlInstance, IntlRegistry } from './intl.ts';
 
+// template literals normalize raw CR and CRLF to LF, so CR must be escaped.
 const escapeTemplate = (text: string): string =>
-	text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+	text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r/g, '\\r');
 
 const inputBinding = (name: string): string => bindingName('_v_', name);
 

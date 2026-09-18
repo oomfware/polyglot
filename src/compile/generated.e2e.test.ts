@@ -143,6 +143,7 @@ describe('hostile names', () => {
 					'markup = {#b}bold{/b}',
 					"it's = quoted",
 					'con = device',
+					'crlf = a\\r\\nb {$x}',
 					'',
 				].join('\n'),
 			},
@@ -160,6 +161,10 @@ describe('hostile names', () => {
 		expect(partsToString(m['markup']() as unknown as MarkupPart[])).toBe('bold');
 		expect(m["it's"]()).toBe('quoted');
 		expect(m['con']()).toBe('device');
+	});
+
+	it('preserves carriage returns in interpolated text', () => {
+		expect(m['crlf']({ x: 'c' })).toBe('a\r\nb c');
 	});
 });
 
