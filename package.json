@@ -16,7 +16,6 @@
 	"type": "module",
 	"exports": {
 		".": "./dist/index.mjs",
-		"./cli": "./dist/cli.mjs",
 		"./compiler": "./dist/compiler.mjs",
 		"./runtime": "./dist/runtime.mjs",
 		"./runtime-markup": "./dist/runtime-markup.mjs",

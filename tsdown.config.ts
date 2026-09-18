@@ -8,5 +8,5 @@ export default defineConfig({
 		runtime: 'src/runtime.ts',
 		'runtime-markup': 'src/markup.ts',
 	},
-	exports: true,
+	exports: { exclude: ['cli'] },
 });
