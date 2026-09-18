@@ -1,9 +1,9 @@
 import { format } from '@oomfware/kempt';
 
-import { CompileError, type SourceFile } from '../diagnostic.ts';
+import { CompileError, locationOf, type SourceFile } from '../diagnostic.ts';
 import { parseMessage } from '../message/parse.ts';
 import type { Resource } from '../resource/data-model.ts';
-import { parseResource } from '../resource/parse.ts';
+import { formatId, parseResource } from '../resource/parse.ts';
 
 import { dottedKey, messagePath, messageSpecifier } from './identifier.ts';
 import { intlModule, IntlRegistry } from './intl.ts';
@@ -79,6 +79,9 @@ const localeOf = (file: SourceFile, resource: Resource<string>): string => {
 	return meta.value;
 };
 
+// the first definition in any locale, for diagnostics.
+const firstOrigin = (group: MessageGroup): MessageOrigin => group.byLocale.values().next().value!.origin;
+
 const group = (resources: ParsedResource[]): Map<string, MessageGroup> => {
 	const messages = new Map<string, MessageGroup>();
 	for (const { file, locale, resource } of resources) {
@@ -93,6 +96,26 @@ const group = (resources: ParsedResource[]): Map<string, MessageGroup> => {
 				if (existing === undefined) {
 					existing = { byLocale: new Map(), path };
 					messages.set(key, existing);
+				} else if (existing.path.some((segment, index) => segment !== path[index])) {
+					const other = firstOrigin(existing);
+					throw new CompileError(
+						`messages ${formatId(existing.path)} and ${formatId(path)} both have the key ${key}`,
+						{
+							file,
+							label: 'conflicting identifier',
+							notes: [`the other is defined at ${locationOf(other.file, other.id)}`],
+							span: entry.idSpan,
+						},
+					);
+				}
+				const prior = existing.byLocale.get(locale);
+				if (prior !== undefined) {
+					throw new CompileError(`message ${key} is defined more than once for ${locale}`, {
+						file,
+						label: 'redefined here',
+						notes: [`first defined at ${locationOf(prior.origin.file, prior.origin.id)}`],
+						span: entry.idSpan,
+					});
 				}
 				existing.byLocale.set(locale, {
 					origin: { file, id: entry.idSpan, offsets: entry.valueOffsets },
@@ -102,6 +125,32 @@ const group = (resources: ParsedResource[]): Map<string, MessageGroup> => {
 		}
 	}
 	return messages;
+};
+
+// keys that differ only in case would share a file on case-insensitive file systems.
+const checkFileCollisions = (groups: MessageGroup[]): void => {
+	const files = new Map<string, MessageGroup>();
+	for (const current of groups) {
+		const file = messagePath(current.path).toLowerCase();
+		const other = files.get(file);
+		if (other !== undefined) {
+			const origin = firstOrigin(current);
+			const otherOrigin = firstOrigin(other);
+			throw new CompileError(
+				`messages ${formatId(other.path)} and ${formatId(current.path)} differ only in case`,
+				{
+					file: origin.file,
+					label: 'conflicting identifier',
+					notes: [
+						`the other is defined at ${locationOf(otherOrigin.file, otherOrigin.id)}`,
+						'generated filenames collide on case-insensitive file systems',
+					],
+					span: origin.id,
+				},
+			);
+		}
+		files.set(file, current);
+	}
 };
 
 const runtimeModule = (baseLocale: string, locales: string[]): string =>
@@ -154,14 +203,16 @@ export const compile = (options: CompileOptions): CompileResult => {
 	const groups = [...group(parsed).entries()]
 		.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 		.map(([, value]) => value);
-	for (const { byLocale, path } of groups) {
-		if (!byLocale.has(baseLocale)) {
-			const [[, first]] = byLocale;
-			throw new CompileError(`message ${dottedKey(path)} has no entry for the base locale ${baseLocale}`, {
-				file: first.origin.file,
+	checkFileCollisions(groups);
+	for (const current of groups) {
+		if (!current.byLocale.has(baseLocale)) {
+			const key = dottedKey(current.path);
+			const origin = firstOrigin(current);
+			throw new CompileError(`message ${key} has no entry for the base locale ${baseLocale}`, {
+				file: origin.file,
 				label: 'translated here',
-				notes: [`add ${dottedKey(path)} to the ${baseLocale} resource`],
-				span: first.origin.id,
+				notes: [`add ${key} to the ${baseLocale} resource`],
+				span: origin.id,
 			});
 		}
 	}

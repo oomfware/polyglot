@@ -82,6 +82,17 @@ const positionOf = (text: string, offset: number): Position => {
 };
 
 /**
+ * format a span's start location.
+ * @param file the file `span` points into
+ * @param span the range to describe
+ * @returns `path:line:column`
+ */
+export const locationOf = (file: SourceFile, span: Span): string => {
+	const { column, line } = positionOf(file.text, Math.min(span.start, file.text.length));
+	return `${file.path}:${line}:${column}`;
+};
+
+/**
  * render a diagnostic with its source location, underline, and notes when available.
  * @param diagnostic the diagnostic to render
  * @param options colour support is detected from `stream`, respecting `NO_COLOR` and `FORCE_COLOR`;

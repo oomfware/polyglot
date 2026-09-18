@@ -200,9 +200,18 @@ const parseId = (raw: string, span: Span): string[] => {
 		if (segment === '') {
 			throw new ResourceParseError('empty identifier segment', span);
 		}
-		return segment;
+		// canonically equivalent spellings name the same message.
+		return segment.normalize('NFC');
 	});
 };
+
+/**
+ * format a resource identifier, escaping delimiters and backslashes.
+ * @param path the identifier's segments
+ * @returns the dotted identifier
+ */
+export const formatId = (path: string[]): string =>
+	path.map((segment) => segment.replace(/[\\.=[\]]/g, '\\$&')).join('.');
 
 // #endregion
 

@@ -202,6 +202,43 @@ describe('rejections', () => {
 			/\{#bold\}/,
 		);
 	});
+
+	it('rejects a key defined twice in one locale', () => {
+		expect(failure(['@locale en\n---\nm = one\n', '@locale en\n---\n\nm = two\n'])).toMatchInlineSnapshot(`
+			"error: message m is defined more than once for en
+			 --> 1.poly:4:1
+			  |
+			4 | m = two
+			  | ^ redefined here
+			  |
+			  = note: first defined at 0.poly:3:1"
+		`);
+	});
+
+	it('rejects identifiers that produce the same key', () => {
+		expect(failure(['@locale en\n---\na.b = one\na\\.b = two\n'])).toMatchInlineSnapshot(`
+			"error: messages a.b and a\\.b both have the key a.b
+			 --> 0.poly:4:1
+			  |
+			4 | a\\.b = two
+			  | ^^^^ conflicting identifier
+			  |
+			  = note: the other is defined at 0.poly:3:1"
+		`);
+	});
+
+	it('rejects keys that differ only in case', () => {
+		expect(() => build(['@locale en\n---\nfoo = one\nFoo = two\n'])).toThrow(
+			'messages Foo and foo differ only in case',
+		);
+	});
+
+	it('treats canonically equivalent identifiers as one key', () => {
+		expect(() => build(['@locale en\n---\ncafé = one\n', '@locale fr\n---\ncafé = un\n'])).not.toThrow();
+		expect(() => build(['@locale en\n---\ncafé = one\ncafé = two\n'])).toThrow(
+			'message café is defined more than once for en',
+		);
+	});
 });
 
 describe('warnings', () => {
