@@ -1,6 +1,8 @@
 import { format } from '@oomfware/kempt';
 
-import type { Mf2 } from '../message/parse.ts';
+import { CompileError, type Diagnostic, type SourceFile } from '../diagnostic.ts';
+import { type Mf2, spanOf } from '../message/parse.ts';
+import { mapSpan, type OffsetMap, type Span } from '../span.ts';
 
 import {
 	familyOf,
@@ -21,7 +23,7 @@ const tsType = (fn: Mf2.FunctionRef | undefined, imports: ModuleImports): string
 	}
 	switch (familyOf(fn.name)) {
 		case 'custom': {
-			return imports.useCustomType('CustomValue', fn.name);
+			return imports.useCustomType('CustomValue', fn);
 		}
 		case 'datetime': {
 			return 'Date | number';
@@ -35,7 +37,7 @@ const tsType = (fn: Mf2.FunctionRef | undefined, imports: ModuleImports): string
 	}
 };
 
-const openUnion = (keys: ReadonlySet<string>): string =>
+const openUnion = (keys: Iterable<string>): string =>
 	Array.from(keys, (key) => JSON.stringify(key)).join(' | ') + ` | (string & {})`;
 
 interface Context {
@@ -67,22 +69,22 @@ class ModuleImports {
 				: functions;
 	}
 
-	useFunction(name: string): string {
-		const existing = this.#functionNames.get(name);
+	useFunction(fn: Mf2.FunctionRef): string {
+		const existing = this.#functionNames.get(fn.name);
 		if (existing !== undefined) {
 			return existing;
 		}
 		if (this.#functions === undefined) {
-			throw new UnsupportedError(`unsupported function :${name}: no functions module configured`);
+			throw new UnsupportedError(`unsupported function :${fn.name}: no functions module configured`, fn);
 		}
 		const alias = `_f${this.#functionNames.size}`;
-		this.#functionNames.set(name, alias);
+		this.#functionNames.set(fn.name, alias);
 		return alias;
 	}
 
-	useCustomType(helper: 'CustomOptions' | 'CustomValue', name: string): string {
+	useCustomType(helper: 'CustomOptions' | 'CustomValue', fn: Mf2.FunctionRef): string {
 		this.#types.add(helper);
-		return `${helper}<typeof ${this.useFunction(name)}>`;
+		return `${helper}<typeof ${this.useFunction(fn)}>`;
 	}
 
 	useIntl(instance: IntlInstance): string {
@@ -199,7 +201,7 @@ const operand = (
 			}
 		}
 	}
-	throw new UnsupportedError('expression has neither an argument nor a function');
+	throw new UnsupportedError('expression has neither an argument nor a function', undefined);
 };
 
 // only repeated formatted declarations benefit from hoisting.
@@ -234,7 +236,7 @@ const compileCustom = (
 	arg: Mf2.Literal | Mf2.VariableRef | undefined,
 	fn: Mf2.FunctionRef,
 	ctx: Context,
-): string => `${ctx.imports.useFunction(fn.name)}.format(${customArgs(arg, fn, ctx)})`;
+): string => `${ctx.imports.useFunction(fn)}.format(${customArgs(arg, fn, ctx)})`;
 
 const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
 	if (expr.functionRef === undefined && expr.arg?.type === 'variable') {
@@ -340,7 +342,7 @@ const compilePattern = (pattern: Mf2.Pattern, ctx: Context): string => {
 		if (typeof part === 'string') {
 			out += escapeTemplate(part);
 		} else if (part.type === 'markup') {
-			throw new UnsupportedError('markup is not yet supported');
+			throw new UnsupportedError('markup is not yet supported', part);
 		} else {
 			out += `\${${compileExpression(part, ctx)}}`;
 		}
@@ -382,15 +384,16 @@ type SelectorInfo =
 	| { family: 'custom'; preferences: string; setup: string | undefined }
 	| { family: 'number' | 'string'; spec: PluralSelector | undefined; value: string };
 
-const selectorKeysAt = (message: Mf2.SelectMessage, level: number): string[] => {
-	const keys = new Set<string>();
+// keep the first occurrence of each key for diagnostics.
+const selectorKeysAt = (message: Mf2.SelectMessage, level: number): Map<string, Mf2.Literal> => {
+	const keys = new Map<string, Mf2.Literal>();
 	for (const variant of message.variants) {
 		const key = variant.keys[level];
-		if (key.type !== '*') {
-			keys.add(key.value);
+		if (key.type !== '*' && !keys.has(key.value)) {
+			keys.set(key.value, key);
 		}
 	}
-	return [...keys];
+	return keys;
 };
 
 const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInfo[] =>
@@ -401,7 +404,7 @@ const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInf
 				? { arg: undefined, fn: undefined }
 				: resolveExpression(declaration, ctx.declarations);
 		if (fn === undefined) {
-			throw new UnsupportedError(`selector $${ref.name} has no function annotation`);
+			throw new UnsupportedError(`selector $${ref.name} has no function annotation`, ref);
 		}
 		const family = familyOf(fn.name);
 		if (family === 'custom') {
@@ -409,14 +412,14 @@ const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInf
 			const keys = selectorKeysAt(message, level);
 			const preferences = `_s${level}`;
 			// no ranking is needed when every key is *.
-			if (keys.length === 0) {
+			if (keys.size === 0) {
 				return { family, preferences, setup: undefined };
 			}
-			const call = `${ctx.imports.useFunction(fn.name)}.select(${customArgs(arg, fn, ctx)}, ${JSON.stringify(keys)})`;
+			const call = `${ctx.imports.useFunction(fn)}.select(${customArgs(arg, fn, ctx)}, ${JSON.stringify([...keys.keys()])})`;
 			return { family, preferences, setup: `const ${preferences} = ${call};` };
 		}
 		if (family === 'datetime') {
-			throw new UnsupportedError(`:${fn.name} cannot be used as a selector`);
+			throw new UnsupportedError(`:${fn.name} cannot be used as a selector`, fn);
 		}
 		return {
 			family,
@@ -535,25 +538,31 @@ const eachExpression = (message: Mf2.Message, visit: (expr: Mf2.Expression) => v
 	}
 };
 
-const collectMarkup = (message: Mf2.Message): { has: boolean; names: Set<string> } => {
-	const names = new Set<string>();
-	let has = false;
+interface MarkupUse {
+	first: Mf2.Markup | undefined;
+	/** the first open or standalone part of each element. */
+	names: Map<string, Mf2.Markup>;
+}
+
+const collectMarkup = (message: Mf2.Message): MarkupUse => {
+	const names = new Map<string, Mf2.Markup>();
+	let first: Mf2.Markup | undefined;
 	for (const pattern of patternsOf(message)) {
 		for (const part of pattern) {
 			if (typeof part === 'object' && part.type === 'markup') {
-				has = true;
-				if (part.kind !== 'close') {
-					names.add(part.name);
+				first ??= part;
+				if (part.kind !== 'close' && !names.has(part.name)) {
+					names.set(part.name, part);
 				}
 			}
 		}
 	}
-	return { has, names };
+	return { first, names };
 };
 
 // only direct input selectors can narrow public input types.
-const selectorKeys = (message: Mf2.Message): Map<string, Set<string>> => {
-	const keys = new Map<string, Set<string>>();
+const selectorKeys = (message: Mf2.Message): Map<string, Map<string, Mf2.Literal>> => {
+	const keys = new Map<string, Map<string, Mf2.Literal>>();
 	if (message.type !== 'select') {
 		return keys;
 	}
@@ -570,11 +579,13 @@ const selectorKeys = (message: Mf2.Message): Map<string, Set<string>> => {
 		}
 		let seen = keys.get(ref.name);
 		if (seen === undefined) {
-			seen = new Set();
+			seen = new Map();
 			keys.set(ref.name, seen);
 		}
-		for (const key of selectorKeysAt(message, level)) {
-			seen.add(key);
+		for (const [value, key] of selectorKeysAt(message, level)) {
+			if (!seen.has(value)) {
+				seen.set(value, key);
+			}
 		}
 	}
 	return keys;
@@ -582,7 +593,7 @@ const selectorKeys = (message: Mf2.Message): Map<string, Set<string>> => {
 
 const collectInputs = (
 	message: Mf2.Message,
-	keys: Map<string, Set<string>>,
+	keys: Map<string, Map<string, Mf2.Literal>>,
 	imports: ModuleImports,
 ): Map<string, string> => {
 	const inputs = new Map<string, string>();
@@ -610,7 +621,7 @@ const collectInputs = (
 				if (option.type === 'variable') {
 					consider(
 						option.name,
-						() => `${imports.useCustomType('CustomOptions', fn.name)}[${JSON.stringify(name)}]`,
+						() => `${imports.useCustomType('CustomOptions', fn)}[${JSON.stringify(name)}]`,
 					);
 				}
 			}
@@ -630,49 +641,65 @@ const collectInputs = (
 	}
 	for (const [name, selected] of keys) {
 		if (selected.size > 0) {
-			inputs.set(name, openUnion(selected));
+			inputs.set(name, openUnion(selected.keys()));
 		}
 	}
 	return inputs;
 };
 
 /** a non-fatal compilation diagnostic. */
-export interface CompileWarning {
-	/** diagnostic code. */
+export interface CompileWarning extends Diagnostic {
 	code: 'untyped-selector-key';
-	/** diagnostic message. */
-	message: string;
+	severity: 'warning';
 }
 
-const untypedKeys = (
-	message: Mf2.Message,
-	baseKeys: Map<string, Set<string>>,
-): { key: string; name: string }[] => {
-	const untyped: { key: string; name: string }[] = [];
-	for (const [name, keys] of selectorKeys(message)) {
-		for (const key of keys) {
-			if (baseKeys.get(name)?.has(key) !== true) {
-				untyped.push({ key, name });
-			}
-		}
-	}
-	return untyped;
-};
+/** a message's location in a resource. */
+export interface MessageOrigin {
+	file: SourceFile;
+	/** the entry's identifier within `file`. */
+	id: Span;
+	/** maps message offsets to `file` offsets. */
+	offsets: OffsetMap;
+}
+
+/** a parsed message in one locale. */
+export interface SourcedMessage {
+	message: Mf2.Message;
+	origin: MessageOrigin;
+}
+
+/** source location and message identity for diagnostics. */
+export interface MessageScope {
+	locale: string;
+	origin: MessageOrigin;
+	path: string[];
+}
+
+// highlight the entry identifier when no message span is available.
+const located = ({ origin }: MessageScope, span: Span | undefined): { file: SourceFile; span: Span } => ({
+	file: origin.file,
+	span: span === undefined ? origin.id : mapSpan(origin.offsets, span),
+});
+
+const scopeNote = (scope: MessageScope): string => `in message ${dottedKey(scope.path)} (${scope.locale})`;
 
 /**
- * run a step with message context in its errors.
- * @param path the message path
- * @param locale the locale being processed
+ * run a step and attach message context to its compile errors.
+ * @param scope the message being processed
  * @param step the step to run
  * @returns the step's result
- * @throws rethrows the original error, prefixing `Error.message` with the message key and locale
+ * @throws the original error; adds a file, mapped span, and message/locale note to
+ *   {@link CompileError} instances without a file
  */
-export const inMessage = <T>(path: string[], locale: string, step: () => T): T => {
+export const inMessage = <T>(scope: MessageScope, step: () => T): T => {
 	try {
 		return step();
 	} catch (error) {
-		if (error instanceof Error) {
-			error.message = `message ${dottedKey(path)} (${locale}): ${error.message}`;
+		if (error instanceof CompileError && error.file === undefined) {
+			const { file, span } = located(scope, error.span);
+			error.file = file;
+			error.span = span;
+			error.notes.push(scopeNote(scope));
 		}
 		throw error;
 	}
@@ -681,7 +708,7 @@ export const inMessage = <T>(path: string[], locale: string, step: () => T): T =
 export interface CompileMessageInput {
 	baseLocale: string;
 	functions: string | undefined;
-	messages: Map<string, Mf2.Message>;
+	messages: Map<string, SourcedMessage>;
 	path: string[];
 	registry: IntlRegistry;
 }
@@ -695,57 +722,73 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	const { baseLocale, functions, messages, path, registry } = input;
 	const base = messages.get(baseLocale);
 	if (base === undefined) {
-		throw new Error(`message ${dottedKey(path)} is missing its base locale ${baseLocale}`);
+		throw new CompileError(`message ${dottedKey(path)} is missing its base locale ${baseLocale}`);
 	}
+	const scopeOf = (locale: string, sourced: SourcedMessage): MessageScope => ({
+		locale,
+		origin: sourced.origin,
+		path,
+	});
 
 	const warnings: CompileWarning[] = [];
 	// the base locale defines the public message type.
-	const baseMarkup = collectMarkup(base);
-	const baseKeys = selectorKeys(base);
-	for (const [locale, message] of messages) {
+	const baseMarkup = collectMarkup(base.message);
+	const baseKeys = selectorKeys(base.message);
+	for (const [locale, sourced] of messages) {
 		if (locale === baseLocale) {
 			continue;
 		}
-		for (const { key, name } of untypedKeys(message, baseKeys)) {
-			warnings.push({
-				code: 'untyped-selector-key',
-				message: `message ${dottedKey(path)} uses selector key ${JSON.stringify(key)} on $${name} in locale ${locale}, absent from its base locale ${baseLocale} and from the input type`,
-			});
-		}
-		inMessage(path, locale, () => {
-			const localeMarkup = collectMarkup(message);
-			if (localeMarkup.has && !baseMarkup.has) {
-				throw new UnsupportedError(`has markup, but its base locale ${baseLocale} has none`);
+		const scope = scopeOf(locale, sourced);
+		for (const [name, keys] of selectorKeys(sourced.message)) {
+			for (const [value, key] of keys) {
+				if (baseKeys.get(name)?.has(value) !== true) {
+					warnings.push({
+						code: 'untyped-selector-key',
+						label: `not in $${name}'s input type`,
+						message: `selector key ${JSON.stringify(value)} is absent from the base locale ${baseLocale}`,
+						notes: [scopeNote(scope)],
+						severity: 'warning',
+						...located(scope, spanOf(key)),
+					});
+				}
 			}
-			for (const name of localeMarkup.names) {
+		}
+		inMessage(scope, () => {
+			const localeMarkup = collectMarkup(sourced.message);
+			if (localeMarkup.first !== undefined && baseMarkup.first === undefined) {
+				throw new UnsupportedError(`markup is absent from the base locale ${baseLocale}`, localeMarkup.first);
+			}
+			for (const [name, part] of localeMarkup.names) {
 				if (!baseMarkup.names.has(name)) {
 					throw new UnsupportedError(
-						`uses markup element {#${name}}, absent from its base locale ${baseLocale}`,
+						`markup element {#${name}} is absent from the base locale ${baseLocale}`,
+						part,
 					);
 				}
 			}
 		});
 	}
 
+	const hasMarkup = baseMarkup.first !== undefined;
 	const imports = new ModuleImports({ functions, prefix: rootPrefix(path) });
-	imports.usesMarkup = baseMarkup.has;
-	const bodyFor = (locale: string, message: Mf2.Message): string =>
-		inMessage(path, locale, () =>
-			compileBody(message, {
+	imports.usesMarkup = hasMarkup;
+	const bodyFor = (locale: string, sourced: SourcedMessage): string =>
+		inMessage(scopeOf(locale, sourced), () =>
+			compileBody(sourced.message, {
 				bindings: new Map(),
-				declarations: buildDeclarations(message.declarations),
+				declarations: buildDeclarations(sourced.message.declarations),
 				imports,
-				locals: buildLocals(message.declarations),
+				locals: buildLocals(sourced.message.declarations),
 				locale,
-				parts: baseMarkup.has,
+				parts: hasMarkup,
 				registry,
 			}),
 		);
 
 	const branches: string[] = [];
-	for (const [locale, message] of messages) {
+	for (const [locale, sourced] of messages) {
 		if (locale !== baseLocale) {
-			branches.push(`case ${JSON.stringify(locale)}: { ${bodyFor(locale, message)} }`);
+			branches.push(`case ${JSON.stringify(locale)}: { ${bodyFor(locale, sourced)} }`);
 		}
 	}
 	const baseBody = bodyFor(baseLocale, base);
@@ -758,9 +801,9 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		body = `switch (options?.locale ?? LOCALE) { ${branches.join(' ')} } ${baseBody}`;
 	}
 
-	const inputs = [...inMessage(path, baseLocale, () => collectInputs(base, baseKeys, imports))].toSorted(
-		([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
-	);
+	const inputs = [
+		...inMessage(scopeOf(baseLocale, base), () => collectInputs(base.message, baseKeys, imports)),
+	].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 	// keep options in the second slot even when the message has no inputs.
 	// input aliases become bindings that minifiers can rename.
 	const params =
@@ -770,7 +813,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	const signature = `${params}, options?: MessageOptions`;
 
 	const name = localName(path);
-	const returnType = baseMarkup.has ? 'MarkupPart[]' : 'string';
+	const returnType = hasMarkup ? 'MarkupPart[]' : 'string';
 	const fn = `const ${name} = (${signature}): ${returnType} => { ${body} };`;
 	const exported = `export { ${name} as ${JSON.stringify(dottedKey(path))} };`;
 	return { content: format(`${imports.render()} ${fn} ${exported}`), warnings };

@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { run } from '@optique/run';
 
-import { compile } from './compiler.ts';
+import { compile, CompileError, formatDiagnostic } from './compiler.ts';
 import { parser } from './config.ts';
 
 const polyFiles = (dir: string): string[] =>
@@ -33,7 +33,7 @@ try {
 			config.functions === undefined
 				? undefined
 				: functionsSpecifier({ file: config.functions, output: config.output }),
-		resources: files.map((file) => readFileSync(file, 'utf8')),
+		resources: files.map((file) => ({ path: file, text: readFileSync(file, 'utf8') })),
 	});
 	// this directory is owned output; clear stale modules from previous runs.
 	rmSync(config.output, { force: true, recursive: true });
@@ -43,12 +43,16 @@ try {
 		writeFileSync(target, file.content);
 	}
 	for (const warning of generated.warnings) {
-		process.stderr.write(`polyglot: warning: ${warning.message}\n`);
+		process.stderr.write(`${formatDiagnostic(warning, { stream: process.stderr })}\n\n`);
 	}
 	process.stdout.write(
 		`polyglot: generated ${generated.files.length} files from ${files.length} resources into ${config.output}\n`,
 	);
 } catch (error) {
-	process.stderr.write(`polyglot: ${error instanceof Error ? error.message : String(error)}\n`);
+	if (error instanceof CompileError) {
+		process.stderr.write(`${formatDiagnostic(error, { stream: process.stderr })}\n`);
+	} else {
+		process.stderr.write(`polyglot: ${error instanceof Error ? error.message : String(error)}\n`);
+	}
 	process.exitCode = 1;
 }

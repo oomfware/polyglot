@@ -1,11 +1,16 @@
-import type { Mf2 } from '../message/parse.ts';
+import { CompileError } from '../diagnostic.ts';
+import { type Mf2, type Spanned, spanOf } from '../message/parse.ts';
 
 // defaults mirror `messageformat`'s default function registry.
 
 /** thrown for unsupported MF2 functions or options. */
-export class UnsupportedError extends Error {
-	constructor(message: string) {
-		super(message);
+export class UnsupportedError extends CompileError {
+	/**
+	 * @param message the problem
+	 * @param node the node to highlight, if known
+	 */
+	constructor(message: string, node: Spanned | undefined) {
+		super(message, { span: node === undefined ? undefined : spanOf(node) });
 		this.name = 'UnsupportedError';
 	}
 }
@@ -47,21 +52,23 @@ const TIME_ZONE_STYLES = new Set(['long', 'short']);
 // shared formatters require static options.
 const literal = (name: string, value: Mf2.Literal | Mf2.VariableRef): string => {
 	if (value.type !== 'literal') {
-		throw new UnsupportedError(`option ${name} must be a literal value, not a variable`);
+		throw new UnsupportedError(`option ${name} must be a literal value, not a variable`, value);
 	}
 	return value.value;
 };
 
-const positiveInteger = (name: string, raw: string): number => {
+const positiveInteger = (name: string, value: Mf2.Literal | Mf2.VariableRef): number => {
+	const raw = literal(name, value);
 	if (!/^(?:0|[1-9][0-9]*)$/.test(raw)) {
-		throw new UnsupportedError(`option ${name} must be a non-negative integer`);
+		throw new UnsupportedError(`option ${name} must be a non-negative integer`, value);
 	}
 	return Number(raw);
 };
 
-const enumerated = (name: string, raw: string, allowed: Set<string>): string => {
+const enumerated = (name: string, value: Mf2.Literal | Mf2.VariableRef, allowed: Set<string>): string => {
+	const raw = literal(name, value);
 	if (!allowed.has(raw)) {
-		throw new UnsupportedError(`invalid value ${raw} for option ${name}`);
+		throw new UnsupportedError(`invalid value ${raw} for option ${name}`, value);
 	}
 	return raw;
 };
@@ -74,10 +81,13 @@ const numberOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	const numeric = isInteger ? INTEGER_NUMERIC_OPTIONS : NUMBER_DIGIT_OPTIONS;
 	const strings = isInteger ? INTEGER_STRING_OPTIONS : NUMBER_STRING_OPTIONS;
 	for (const [name, value] of Object.entries(fn.options ?? {})) {
-		const raw = literal(name, value);
 		if (numeric.has(name)) {
-			options[name] = positiveInteger(name, raw);
-		} else if (strings.has(name)) {
+			options[name] = positiveInteger(name, value);
+			continue;
+		}
+		// unrecognized options are ignored, but must still be static.
+		const raw = literal(name, value);
+		if (strings.has(name)) {
 			options[name] = raw;
 		}
 	}
@@ -94,6 +104,10 @@ const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 		const value = fn.options?.[name];
 		return value === undefined ? undefined : literal(name, value);
 	};
+	const choice = (name: string, allowed: Set<string>): string | undefined => {
+		const value = fn.options?.[name];
+		return value === undefined ? undefined : enumerated(name, value, allowed);
+	};
 
 	const calendar = opt('calendar');
 	if (calendar !== undefined) {
@@ -105,22 +119,20 @@ const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	}
 	const timeZone = opt('timeZone');
 	if (timeZone === 'input') {
-		throw new UnsupportedError('timeZone=input is not supported (no operand metadata at compile time)');
+		throw new UnsupportedError(
+			'timeZone=input is not supported (no operand metadata at compile time)',
+			fn.options?.timeZone,
+		);
 	}
 	if (timeZone !== undefined) {
 		options.timeZone = timeZone;
 	}
 
 	if (kind !== 'time') {
-		const fields = enumerated(
-			'fields',
-			opt(kind === 'date' ? 'fields' : 'dateFields') ?? 'year-month-day',
-			DATE_FIELDS,
-		).split('-');
-		const length = opt(kind === 'date' ? 'length' : 'dateLength');
-		if (length !== undefined) {
-			enumerated('length', length, DATE_LENGTHS);
-		}
+		const fields = (choice(kind === 'date' ? 'fields' : 'dateFields', DATE_FIELDS) ?? 'year-month-day').split(
+			'-',
+		);
+		const length = choice(kind === 'date' ? 'length' : 'dateLength', DATE_LENGTHS);
 		if (fields.includes('year')) {
 			options.year = 'numeric';
 		}
@@ -136,8 +148,7 @@ const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	}
 
 	if (kind !== 'date') {
-		const precision = opt(kind === 'time' ? 'precision' : 'timePrecision');
-		switch (precision === undefined ? undefined : enumerated('precision', precision, TIME_PRECISIONS)) {
+		switch (choice(kind === 'time' ? 'precision' : 'timePrecision', TIME_PRECISIONS)) {
 			case 'hour': {
 				options.hour = 'numeric';
 				break;
@@ -153,9 +164,9 @@ const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 				options.minute = 'numeric';
 			}
 		}
-		const zoneStyle = opt('timeZoneStyle');
+		const zoneStyle = choice('timeZoneStyle', TIME_ZONE_STYLES);
 		if (zoneStyle !== undefined) {
-			options.timeZoneName = enumerated('timeZoneStyle', zoneStyle, TIME_ZONE_STYLES);
+			options.timeZoneName = zoneStyle;
 		}
 	}
 
@@ -187,7 +198,7 @@ export const resolveFormatter = (
 ): { family: Family; options: ResolvedOptions } | 'string' => {
 	const family = familyOf(fn.name);
 	if (family === 'custom') {
-		throw new UnsupportedError(`:${fn.name} has no built-in formatter`);
+		throw new UnsupportedError(`:${fn.name} has no built-in formatter`, fn);
 	}
 	if (family === 'string') {
 		return 'string';
@@ -208,7 +219,7 @@ export interface PluralSelector {
 
 export const resolvePluralSelector = (fn: Mf2.FunctionRef): PluralSelector => {
 	if (fn.name !== 'integer' && fn.name !== 'number') {
-		throw new UnsupportedError(`:${fn.name} cannot be used as a numeric selector`);
+		throw new UnsupportedError(`:${fn.name} cannot be used as a numeric selector`, fn);
 	}
 	const number = numberOptions(fn);
 	// exact matching does not use plural rules but still needs valid options.

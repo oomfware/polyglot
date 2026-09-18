@@ -1,18 +1,47 @@
+import { CompileError } from '../diagnostic.ts';
+import type { OffsetMap, OffsetRun, Span } from '../span.ts';
+
 import type { Comment, Entry, Metadata, Resource, Section } from './data-model.ts';
 
 // draft W3C grammar: https://github.com/w3c/i18n-discuss/blob/gh-pages/explainers/message-resource.abnf
 
 /** thrown when source violates the message resource grammar. */
-export class ResourceParseError extends Error {
-	/** the 1-based source line. */
-	readonly line: number;
-
-	constructor(message: string, line: number) {
-		super(`${message} (line ${line})`);
-		this.line = line;
+export class ResourceParseError extends CompileError {
+	constructor(message: string, span: Span) {
+		super(message, { span });
 		this.name = 'ResourceParseError';
 	}
 }
+
+// #region lines
+
+interface Lines {
+	lines: string[];
+	/** source offset of each line. */
+	starts: number[];
+}
+
+const splitLines = (source: string): Lines => {
+	const lines: string[] = [];
+	const starts = [0];
+	let last = 0;
+	for (const match of source.matchAll(/\r\n|\n/g)) {
+		lines.push(source.slice(last, match.index));
+		last = match.index + match[0].length;
+		starts.push(last);
+	}
+	lines.push(source.slice(last));
+	return { lines, starts };
+};
+
+const columnSpan = (src: Lines, i: number, from: number, to: number): Span => ({
+	end: src.starts[i] + to,
+	start: src.starts[i] + from,
+});
+
+const lineSpan = (src: Lines, i: number): Span => columnSpan(src, i, 0, src.lines[i].length);
+
+// #endregion
 
 // #region line classification
 
@@ -34,25 +63,52 @@ const trimComment = (line: string): string =>
 
 const HEX = /^[0-9a-fA-F]+$/;
 
-const fromHex = (raw: string, at: number, length: number, lineNo: number): string => {
+const fromHex = (raw: string, at: number, length: number, span: Span): string => {
 	const hex = raw.slice(at + 2, at + 2 + length);
 	if (hex.length !== length || !HEX.test(hex)) {
-		throw new ResourceParseError(`invalid \\${raw[at + 1]} escape`, lineNo);
+		throw new ResourceParseError(`invalid \\${raw[at + 1]} escape`, span);
 	}
 	const code = parseInt(hex, 16);
 	if (code > 0x10ffff) {
-		throw new ResourceParseError(`escape \\${raw[at + 1]} is out of range`, lineNo);
+		throw new ResourceParseError(`escape \\${raw[at + 1]} is out of range`, span);
 	}
 	return String.fromCodePoint(code);
 };
 
+interface Decoded {
+	offsets: OffsetMap;
+	value: string;
+}
+
 // preserve MF2 escapes while decoding resource escapes.
-const unescapeValue = (raw: string, lineNo: number): string => {
-	let out = '';
+// `at[i]` is raw[i]'s source offset; `end` is the source offset after the raw text.
+const unescapeValue = (raw: string, at: readonly number[], end: number): Decoded => {
+	let value = '';
+	const runs: OffsetRun[] = [];
+	const copy = (i: number): void => {
+		const run = runs.at(-1);
+		if (
+			run === undefined ||
+			run.escapeEnd !== undefined ||
+			run.source + value.length - run.derived !== at[i]
+		) {
+			runs.push({ derived: value.length, source: at[i] });
+		}
+		value += raw[i];
+	};
+	const escapeSpan = (from: number, to: number): Span => ({
+		end: at[Math.min(to, raw.length - 1)] + 1,
+		start: at[from],
+	});
+	const decode = (text: string, from: number, to: number): void => {
+		const { end: escapeEnd, start: source } = escapeSpan(from, to);
+		runs.push({ derived: value.length, escapeEnd, source });
+		value += text;
+	};
+
 	for (let i = 0; i < raw.length; i++) {
-		const c = raw[i];
-		if (c !== '\\') {
-			out += c;
+		if (raw[i] !== '\\') {
+			copy(i);
 			continue;
 		}
 		const next = raw[i + 1];
@@ -61,7 +117,8 @@ const unescapeValue = (raw: string, lineNo: number): string => {
 			case '{':
 			case '|':
 			case '}': {
-				out += '\\' + next;
+				copy(i);
+				copy(i + 1);
 				i++;
 				break;
 			}
@@ -70,46 +127,46 @@ const unescapeValue = (raw: string, lineNo: number): string => {
 				break;
 			}
 			case ' ': {
-				out += ' ';
+				decode(' ', i, i + 1);
 				i++;
 				break;
 			}
 			case 'n': {
-				out += '\n';
+				decode('\n', i, i + 1);
 				i++;
 				break;
 			}
 			case 'r': {
-				out += '\r';
+				decode('\r', i, i + 1);
 				i++;
 				break;
 			}
 			case 't': {
-				out += '\t';
+				decode('\t', i, i + 1);
 				i++;
 				break;
 			}
 			case 'x': {
-				out += fromHex(raw, i, 2, lineNo);
+				decode(fromHex(raw, i, 2, escapeSpan(i, i + 3)), i, i + 3);
 				i += 3;
 				break;
 			}
 			case 'u': {
-				out += fromHex(raw, i, 4, lineNo);
+				decode(fromHex(raw, i, 4, escapeSpan(i, i + 5)), i, i + 5);
 				i += 5;
 				break;
 			}
 			case 'U': {
-				out += fromHex(raw, i, 6, lineNo);
+				decode(fromHex(raw, i, 6, escapeSpan(i, i + 7)), i, i + 7);
 				i += 7;
 				break;
 			}
 			default: {
-				throw new ResourceParseError(`invalid escape \\${next ?? ''}`, lineNo);
+				throw new ResourceParseError(`invalid escape \\${next ?? ''}`, escapeSpan(i, i + 1));
 			}
 		}
 	}
-	return out;
+	return { offsets: { end, length: value.length, runs }, value };
 };
 
 // #endregion
@@ -117,7 +174,7 @@ const unescapeValue = (raw: string, lineNo: number): string => {
 // #region identifiers
 
 // split an identifier without treating escaped dots as separators.
-const parseId = (raw: string, lineNo: number): string[] => {
+const parseId = (raw: string, span: Span): string[] => {
 	const segments: string[] = [];
 	let current = '';
 	for (let i = 0; i < raw.length; i++) {
@@ -125,7 +182,7 @@ const parseId = (raw: string, lineNo: number): string[] => {
 		if (c === '\\') {
 			const next = raw[i + 1];
 			if (next === undefined) {
-				throw new ResourceParseError('trailing backslash in identifier', lineNo);
+				throw new ResourceParseError('trailing backslash in identifier', span);
 			}
 			current += next;
 			i++;
@@ -141,7 +198,7 @@ const parseId = (raw: string, lineNo: number): string[] => {
 	segments.push(current.trim());
 	return segments.map((segment) => {
 		if (segment === '') {
-			throw new ResourceParseError('empty identifier segment', lineNo);
+			throw new ResourceParseError('empty identifier segment', span);
 		}
 		return segment;
 	});
@@ -151,25 +208,41 @@ const parseId = (raw: string, lineNo: number): string[] => {
 
 // #region values
 
-interface ParsedValue {
+interface ParsedValue extends Decoded {
 	next: number;
-	value: string;
 }
 
 // join indented continuation lines before unescaping.
-const parseValue = (lines: string[], start: number, column: number, lineNo: number): ParsedValue => {
-	const parts = [lines[start].slice(column)];
+const parseValue = (src: Lines, start: number, column: number): ParsedValue => {
+	const parts = [{ offset: src.starts[start] + column, text: src.lines[start].slice(column) }];
 	let next = start + 1;
-	for (; next < lines.length; next++) {
-		const line = lines[next];
+	for (; next < src.lines.length; next++) {
+		const line = src.lines[next];
 		if (!/^[ \t]/.test(line) || isBlank(line)) {
 			break;
 		}
-		parts.push(line.replace(/^[ \t]+/, ''));
+		const text = line.replace(/^[ \t]+/, '');
+		parts.push({ offset: src.starts[next] + line.length - text.length, text });
 	}
 	// omit the empty segment before a value that starts on the next line.
-	const segments = parts.length > 1 && parts[0] === '' ? parts.slice(1) : parts;
-	return { next, value: unescapeValue(segments.join('\n'), lineNo) };
+	const segments = parts.length > 1 && parts[0].text === '' ? parts.slice(1) : parts;
+
+	let raw = '';
+	const at: number[] = [];
+	for (const [index, segment] of segments.entries()) {
+		if (index > 0) {
+			// a join maps to the line break it replaces.
+			const previous = segments[index - 1];
+			raw += '\n';
+			at.push(previous.offset + previous.text.length);
+		}
+		raw += segment.text;
+		for (let k = 0; k < segment.text.length; k++) {
+			at.push(segment.offset + k);
+		}
+	}
+	const last = segments[segments.length - 1];
+	return { next, ...unescapeValue(raw, at, last.offset + last.text.length) };
 };
 
 // #endregion
@@ -181,8 +254,8 @@ interface ParsedMetadata {
 	next: number;
 }
 
-const parseMetadata = (lines: string[], start: number, lineNo: number): ParsedMetadata => {
-	const line = lines[start];
+const parseMetadata = (src: Lines, start: number): ParsedMetadata => {
+	const line = src.lines[start];
 	const body = line.slice(1);
 	const space = body.search(/[ \t]/);
 	if (space === -1) {
@@ -192,7 +265,7 @@ const parseMetadata = (lines: string[], start: number, lineNo: number): ParsedMe
 	while (column < line.length && (line[column] === ' ' || line[column] === '\t')) {
 		column++;
 	}
-	const parsed = parseValue(lines, start, column, lineNo);
+	const parsed = parseValue(src, start, column);
 	return { meta: { key: body.slice(0, space), value: parsed.value }, next: parsed.next };
 };
 
@@ -200,42 +273,46 @@ const parseMetadata = (lines: string[], start: number, lineNo: number): ParsedMe
 
 // #region sections and entries
 
-const parseSectionHead = (line: string, lineNo: number): string[] => {
-	const match = /^\[[ \t]*(.*?)[ \t]*\][ \t]*$/.exec(line);
+const parseSectionHead = (src: Lines, i: number): string[] => {
+	const match = /^(\[[ \t]*)(.*?)[ \t]*\][ \t]*$/.exec(src.lines[i]);
 	if (match === null) {
-		throw new ResourceParseError('invalid section header', lineNo);
+		throw new ResourceParseError('invalid section header', lineSpan(src, i));
 	}
-	return parseId(match[1], lineNo);
+	const from = match[1].length;
+	return parseId(match[2], columnSpan(src, i, from, from + match[2].length));
 };
 
 interface EntryHead {
 	id: string[];
+	idSpan: Span;
 	valueColumn: number;
 }
 
-const parseEntryHead = (line: string, lineNo: number): EntryHead => {
-	let raw = '';
-	let i = 0;
-	for (; i < line.length; i++) {
-		const c = line[i];
+const parseEntryHead = (src: Lines, i: number): EntryHead => {
+	const line = src.lines[i];
+	let equals = 0;
+	for (; equals < line.length; equals++) {
+		const c = line[equals];
 		if (c === '\\') {
-			raw += c + (line[i + 1] ?? '');
-			i++;
+			equals++;
 			continue;
 		}
 		if (c === '=') {
 			break;
 		}
-		raw += c;
 	}
-	if (i >= line.length) {
-		throw new ResourceParseError('expected `=` in entry', lineNo);
+	if (equals >= line.length) {
+		throw new ResourceParseError('expected `=` in entry', lineSpan(src, i));
 	}
-	let valueColumn = i + 1;
+	const raw = line.slice(0, equals);
+	const id = raw.trim();
+	const from = raw.length - raw.trimStart().length;
+	const idSpan = columnSpan(src, i, from, from + id.length);
+	let valueColumn = equals + 1;
 	while (valueColumn < line.length && (line[valueColumn] === ' ' || line[valueColumn] === '\t')) {
 		valueColumn++;
 	}
-	return { id: parseId(raw.trim(), lineNo), valueColumn };
+	return { id: parseId(id, idSpan), idSpan, valueColumn };
 };
 
 // #endregion
@@ -251,10 +328,11 @@ const isMeaningful = (section: Section<string>): boolean =>
  * parse a message resource.
  * @param source the resource source
  * @returns the parsed resource with resource escapes decoded and MF2 escapes preserved
- * @throws ResourceParseError when the source violates the grammar
+ * @throws ResourceParseError when the source violates the grammar, with a span relative to `source`
  */
 export const parseResource = (source: string): Resource<string> => {
-	const lines = source.split(/\r\n|\n/);
+	const src = splitLines(source);
+	const { lines } = src;
 	const resource: Resource<string> = { comment: '', meta: [], sections: [] };
 
 	let start = 0;
@@ -270,11 +348,11 @@ export const parseResource = (source: string): Resource<string> => {
 				comment.push(trimComment(line));
 				i++;
 			} else if (line.startsWith('@')) {
-				const parsed = parseMetadata(lines, i, i + 1);
+				const parsed = parseMetadata(src, i);
 				resource.meta.push(parsed.meta);
 				i = parsed.next;
 			} else {
-				throw new ResourceParseError('unexpected content before frontmatter separator', i + 1);
+				throw new ResourceParseError('unexpected content before frontmatter separator', lineSpan(src, i));
 			}
 		}
 		resource.comment = comment.join('\n');
@@ -283,11 +361,15 @@ export const parseResource = (source: string): Resource<string> => {
 
 	let section = emptySection();
 	let pendingComment: string[] = [];
-	let pendingMeta: Metadata[] = [];
+	// retain line numbers to locate orphaned metadata.
+	let pendingMeta: { line: number; meta: Metadata }[] = [];
 
-	const flushPending = (lineNo: number): void => {
+	const flushPending = (): void => {
 		if (pendingMeta.length > 0) {
-			throw new ResourceParseError('metadata must attach to an entry or section', lineNo);
+			throw new ResourceParseError(
+				'metadata must attach to an entry or section',
+				lineSpan(src, pendingMeta[0].line),
+			);
 		}
 		if (pendingComment.length > 0) {
 			const comment: Comment = { comment: pendingComment.join('\n'), type: 'comment' };
@@ -297,10 +379,9 @@ export const parseResource = (source: string): Resource<string> => {
 	};
 
 	for (let i = start; i < lines.length; i++) {
-		const lineNo = i + 1;
 		const line = lines[i];
 		if (isBlank(line)) {
-			flushPending(lineNo);
+			flushPending();
 			continue;
 		}
 		if (line.startsWith('#')) {
@@ -308,8 +389,8 @@ export const parseResource = (source: string): Resource<string> => {
 			continue;
 		}
 		if (line.startsWith('@')) {
-			const parsed = parseMetadata(lines, i, lineNo);
-			pendingMeta.push(parsed.meta);
+			const parsed = parseMetadata(src, i);
+			pendingMeta.push({ line: i, meta: parsed.meta });
 			i = parsed.next - 1;
 			continue;
 		}
@@ -320,21 +401,23 @@ export const parseResource = (source: string): Resource<string> => {
 			section = {
 				comment: pendingComment.join('\n'),
 				entries: [],
-				id: parseSectionHead(line, lineNo),
-				meta: pendingMeta,
+				id: parseSectionHead(src, i),
+				meta: pendingMeta.map(({ meta }) => meta),
 			};
 			pendingComment = [];
 			pendingMeta = [];
 			continue;
 		}
-		const head = parseEntryHead(line, lineNo);
-		const parsed = parseValue(lines, i, head.valueColumn, lineNo);
+		const head = parseEntryHead(src, i);
+		const parsed = parseValue(src, i, head.valueColumn);
 		const entry: Entry<string> = {
 			comment: pendingComment.join('\n'),
 			id: head.id,
-			meta: pendingMeta,
+			idSpan: head.idSpan,
+			meta: pendingMeta.map(({ meta }) => meta),
 			type: 'entry',
 			value: parsed.value,
+			valueOffsets: parsed.offsets,
 		};
 		section.entries.push(entry);
 		pendingComment = [];
@@ -342,7 +425,7 @@ export const parseResource = (source: string): Resource<string> => {
 		i = parsed.next - 1;
 	}
 
-	flushPending(lines.length);
+	flushPending();
 	if (isMeaningful(section)) {
 		resource.sections.push(section);
 	}

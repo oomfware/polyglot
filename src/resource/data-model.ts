@@ -1,5 +1,7 @@
 // draft W3C model: https://github.com/w3c/i18n-discuss/blob/gh-pages/explainers/message-resources.md
 
+import type { OffsetMap, Span } from '../span.ts';
+
 export interface Metadata {
 	key: string;
 	/** unescaped value, or empty for a bare keyword. */
@@ -17,9 +19,13 @@ export interface Entry<Message> {
 	comment: string;
 	/** non-empty identifier relative to the section. */
 	id: string[];
+	/** source range of the identifier. */
+	idSpan: Span;
 	meta: Metadata[];
 	type: 'entry';
 	value: Message;
+	/** maps offsets in `value` back to the resource source. */
+	valueOffsets: OffsetMap;
 }
 
 export interface Section<Message> {

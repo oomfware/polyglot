@@ -4,12 +4,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { SourceFile } from '../diagnostic.ts';
 import { type MarkupPart, partsToString, render } from '../index.ts';
 
 import { compile } from './emit.ts';
 
-const fixture = (path: string): string =>
-	readFileSync(new URL(`../__fixtures__/${path}`, import.meta.url), 'utf8');
+const fixture = (path: string): SourceFile => ({
+	path,
+	text: readFileSync(new URL(`../__fixtures__/${path}`, import.meta.url), 'utf8'),
+});
 
 const runtimePath = fileURLToPath(new URL('../runtime.ts', import.meta.url));
 const markupPath = fileURLToPath(new URL('../markup.ts', import.meta.url));
@@ -19,7 +22,11 @@ interface Generated {
 	setLocale: (locale: string) => void;
 }
 
-const buildAndImport = async (dir: string, resources: string[], functions?: string): Promise<Generated> => {
+const buildAndImport = async (
+	dir: string,
+	resources: SourceFile[],
+	functions?: string,
+): Promise<Generated> => {
 	const outDir = fileURLToPath(new URL(`../../${dir}/`, import.meta.url));
 	rmSync(outDir, { force: true, recursive: true });
 	for (const file of compile({ baseLocale: 'en', functions, resources }).files) {

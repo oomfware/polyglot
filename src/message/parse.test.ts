@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Mf2, MessageParseError, parseMessage } from './parse.ts';
+import { type Mf2, MessageParseError, parseMessage, spanOf } from './parse.ts';
 
 describe('parseMessage', () => {
 	it('parses a pattern message with an interpolation', () => {
@@ -34,5 +34,48 @@ describe('parseMessage', () => {
 
 	it('throws MessageParseError when a selector lacks a function annotation', () => {
 		expect(() => parseMessage('.match $count\none {{One}}\n* {{Many}}')).toThrow(MessageParseError);
+	});
+
+	describe('error spans', () => {
+		const failure = (source: string): { message: string; spanned: string | undefined } => {
+			try {
+				parseMessage(source);
+			} catch (error) {
+				if (error instanceof MessageParseError) {
+					const { message, span } = error;
+					return { message, spanned: span && source.slice(span.start, span.end) };
+				}
+				throw error;
+			}
+			throw new Error('expected parsing to fail');
+		};
+
+		it('spans the offending syntax', () => {
+			expect(failure('.input $x {{a}}')).toEqual({ message: 'expected `{`', spanned: '$' });
+			expect(failure('{{a}} b')).toEqual({ message: 'unexpected content after the message', spanned: 'b' });
+		});
+
+		it('reports a message cut short at its end', () => {
+			expect(failure('Hello {$x')).toEqual({ message: 'unexpected end of message', spanned: '' });
+		});
+
+		it('spans the node a validation error concerns', () => {
+			expect(failure('.input {$n :number}\n.match $n\none {{One}}')).toEqual({
+				message: 'no catch-all variant with only * keys',
+				spanned: 'one {{One}}',
+			});
+		});
+	});
+});
+
+describe('spanOf', () => {
+	it('locates data model nodes in the message source', () => {
+		const source = 'Hi {$x :number}';
+		const [, expression] = (parseMessage(source) as Mf2.PatternMessage).pattern;
+		if (typeof expression !== 'object' || expression.type !== 'expression') {
+			throw new Error('expected an expression');
+		}
+		const span = spanOf(expression.functionRef!);
+		expect(span && source.slice(span.start, span.end)).toBe(':number');
 	});
 });

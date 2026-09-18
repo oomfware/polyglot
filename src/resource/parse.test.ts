@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import type { Resource } from './data-model.ts';
+import { mapSpan } from '../span.ts';
+
 import { parseResource, ResourceParseError } from './parse.ts';
 
 const fixture = (name: string): string =>
@@ -10,7 +11,8 @@ const fixture = (name: string): string =>
 
 describe('parseResource', () => {
 	it('parses the W3C explainer example into its data model', () => {
-		const expected: Resource<string> = {
+		// source positions are covered separately.
+		const expected = {
 			comment: 'The resource-level locale is the only required property.',
 			meta: [{ key: 'locale', value: 'en-US' }],
 			sections: [
@@ -74,7 +76,7 @@ describe('parseResource', () => {
 				},
 			],
 		};
-		expect(parseResource(fixture('explainer-example.poly'))).toEqual(expected);
+		expect(parseResource(fixture('explainer-example.poly'))).toMatchObject(expected);
 	});
 
 	it('passes MF2 placeholder braces through unescaped', () => {
@@ -84,14 +86,14 @@ describe('parseResource', () => {
 
 	it('attaches a comment with no blank line to the following entry', () => {
 		const { sections } = parseResource('# greeting shown on load\ngreeting = Hi');
-		expect(sections[0].entries).toEqual([
+		expect(sections[0].entries).toMatchObject([
 			{ comment: 'greeting shown on load', id: ['greeting'], meta: [], type: 'entry', value: 'Hi' },
 		]);
 	});
 
 	it('turns a comment severed by a blank line into a standalone comment', () => {
 		const { sections } = parseResource('# a standalone note\n\ngreeting = Hi');
-		expect(sections[0].entries).toEqual([
+		expect(sections[0].entries).toMatchObject([
 			{ comment: 'a standalone note', type: 'comment' },
 			{ comment: '', id: ['greeting'], meta: [], type: 'entry', value: 'Hi' },
 		]);
@@ -132,14 +134,49 @@ describe('parseResource', () => {
 			expect(() => parseResource(String.raw`m = \q`)).toThrow(/invalid escape/);
 		});
 
-		it('reports the 1-based line number', () => {
-			try {
-				parseResource('a = b\nc = d\n@orphan');
-				expect.unreachable();
-			} catch (error) {
-				expect(error).toBeInstanceOf(ResourceParseError);
-				expect((error as ResourceParseError).line).toBe(3);
+		it('spans the orphaned metadata line', () => {
+			const source = 'a = b\n@orphan\n\nc = d';
+			expect(() => parseResource(source)).toThrow(expect.objectContaining({ span: { end: 13, start: 6 } }));
+		});
+
+		it('spans an invalid escape', () => {
+			const source = 'm = ok\n  bad \\q';
+			expect(() => parseResource(source)).toThrow(expect.objectContaining({ span: { end: 15, start: 13 } }));
+		});
+	});
+
+	describe('source positions', () => {
+		const entry = (source: string) => {
+			const found = parseResource(source).sections[0].entries[0];
+			if (found.type !== 'entry') {
+				throw new Error('expected an entry');
 			}
+			return found;
+		};
+		// the source text each value code unit came from.
+		const origins = (source: string): string[] => {
+			const { value, valueOffsets } = entry(source);
+			return Array.from(value, (_, i) => {
+				const { end, start } = mapSpan(valueOffsets, { end: i + 1, start: i });
+				return source.slice(start, end);
+			});
+		};
+
+		it('spans the identifier without surrounding whitespace', () => {
+			const source = '  a.b  = x';
+			const { idSpan } = entry(source);
+			expect(source.slice(idSpan.start, idSpan.end)).toBe('a.b');
+		});
+
+		it('maps decoded escapes to the escape sequence', () => {
+			expect(origins(String.raw`m = a\x41\{`)).toEqual(['a', String.raw`\x41`, '\\', '{']);
+		});
+
+		it('maps continuation lines past their indentation, and joins to the line break', () => {
+			const source = 'm =\n  ab\r\n    c';
+			const { valueOffsets } = entry(source);
+			expect(origins(source)).toEqual(['a', 'b', '\r', 'c']);
+			expect(valueOffsets.end).toBe(source.length);
 		});
 	});
 });

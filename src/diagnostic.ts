@@ -1,0 +1,135 @@
+import { styleText } from 'node:util';
+
+import type { Span } from './span.ts';
+
+/** source text with a diagnostic path. */
+export interface SourceFile {
+	/** path shown in diagnostics. */
+	path: string;
+	/** file contents. */
+	text: string;
+}
+
+/** a problem found during compilation. */
+export interface Diagnostic {
+	severity: 'error' | 'warning';
+	/** stable identifier for the kind of problem. */
+	code?: string;
+	/** the file `span` points into. */
+	file?: SourceFile;
+	/** short text shown beside the underlined span. */
+	label?: string;
+	/** one-line summary. */
+	message: string;
+	/** context lines appended to the diagnostic. */
+	notes: string[];
+	/** the offending range within `file`. */
+	span?: Span;
+}
+
+/**
+ * a compilation failure. spans refer to `file.text`, or to the parser input when no file is set.
+ */
+export class CompileError extends Error implements Diagnostic {
+	readonly severity = 'error';
+	file: SourceFile | undefined;
+	label: string | undefined;
+	readonly notes: string[];
+	span: Span | undefined;
+
+	constructor(
+		message: string,
+		options?: { cause?: unknown; file?: SourceFile; label?: string; notes?: string[]; span?: Span },
+	) {
+		super(message, { cause: options?.cause });
+		this.file = options?.file;
+		this.label = options?.label;
+		this.name = 'CompileError';
+		this.notes = [...(options?.notes ?? [])];
+		this.span = options?.span;
+	}
+}
+
+type Style = Parameters<typeof styleText>[0];
+
+const TAB = '    ';
+
+// expand tabs equally in the source line and underline.
+const displayWidth = (text: string): number => Array.from(text.replaceAll('\t', TAB)).length;
+
+interface Position {
+	column: number;
+	line: number;
+	lineEnd: number;
+	lineStart: number;
+}
+
+const positionOf = (text: string, offset: number): Position => {
+	const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+	let lineEnd = text.indexOf('\n', offset);
+	if (lineEnd === -1) {
+		lineEnd = text.length;
+	}
+	if (text[lineEnd - 1] === '\r') {
+		lineEnd--;
+	}
+	let line = 1;
+	for (let i = text.indexOf('\n'); i !== -1 && i < lineStart; i = text.indexOf('\n', i + 1)) {
+		line++;
+	}
+	const column = Array.from(text.slice(lineStart, offset)).length + 1;
+	return { column, line, lineEnd, lineStart };
+};
+
+/**
+ * render a diagnostic with its source location, underline, and notes when available.
+ * @param diagnostic the diagnostic to render
+ * @param options colour support is detected from `stream`, respecting `NO_COLOR` and `FORCE_COLOR`;
+ *   output is plain when omitted
+ * @returns the rendered text, without a trailing newline
+ */
+export const formatDiagnostic = (
+	diagnostic: Diagnostic,
+	options?: { stream?: NodeJS.WritableStream },
+): string => {
+	const stream = options?.stream;
+	const paint = (style: Style, text: string): string =>
+		stream === undefined ? text : styleText(style, text, { stream });
+	const accent: Style = ['bold', diagnostic.severity === 'error' ? 'red' : 'yellow'];
+	const frame: Style = ['bold', 'blue'];
+	const { file, span } = diagnostic;
+
+	const head =
+		diagnostic.code === undefined ? diagnostic.severity : `${diagnostic.severity}[${diagnostic.code}]`;
+	const lines = [`${paint(accent, head)}${paint('bold', `: ${diagnostic.message}`)}`];
+
+	let gutter = '';
+	if (file !== undefined && span !== undefined) {
+		const start = Math.min(span.start, file.text.length);
+		const position = positionOf(file.text, start);
+		gutter = ' '.repeat(String(position.line).length);
+		const source = file.text.slice(position.lineStart, position.lineEnd);
+		const before = file.text.slice(position.lineStart, start);
+		// only the first line of a multi-line span is underlined.
+		const underlined = file.text.slice(start, Math.min(span.end, position.lineEnd));
+		const carets = '^'.repeat(Math.max(displayWidth(underlined), 1));
+		const label = diagnostic.label === undefined ? '' : ` ${diagnostic.label}`;
+		lines.push(
+			`${gutter}${paint(frame, '-->')} ${file.path}:${position.line}:${position.column}`,
+			`${gutter} ${paint(frame, '|')}`,
+			`${paint(frame, `${position.line} |`)} ${source.replaceAll('\t', TAB)}`,
+			`${gutter} ${paint(frame, '|')} ${' '.repeat(displayWidth(before))}${paint(accent, carets + label)}`,
+		);
+		if (diagnostic.notes.length > 0) {
+			lines.push(`${gutter} ${paint(frame, '|')}`);
+		}
+	} else if (file !== undefined) {
+		gutter = ' ';
+		lines.push(`${gutter}${paint(frame, '-->')} ${file.path}`);
+	}
+
+	for (const note of diagnostic.notes) {
+		lines.push(`${gutter} ${paint(frame, '=')} ${paint('bold', 'note')}: ${note}`);
+	}
+	return lines.join('\n');
+};

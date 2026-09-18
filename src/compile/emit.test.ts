@@ -3,36 +3,59 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { CompileError, formatDiagnostic, type SourceFile } from '../diagnostic.ts';
 import { MessageParseError, parseMessage } from '../message/parse.ts';
 
 import { compile, type GeneratedFile } from './emit.ts';
 import { UnsupportedError } from './functions.ts';
 import { IntlRegistry } from './intl.ts';
-import { compileMessage } from './message.ts';
+import { compileMessage, type SourcedMessage } from './message.ts';
 
-const fixture = (path: string): string =>
-	readFileSync(new URL(`../__fixtures__/${path}`, import.meta.url), 'utf8');
+const fixture = (path: string): SourceFile => ({
+	path,
+	text: readFileSync(new URL(`../__fixtures__/${path}`, import.meta.url), 'utf8'),
+});
 
 const byPath = (files: GeneratedFile[]): Record<string, string> =>
 	Object.fromEntries(files.map((file) => [file.path, file.content]));
 
-const build = (resources: string[], functions?: string): Record<string, string> =>
-	byPath(compile({ baseLocale: 'en', functions, resources }).files);
+const sources = (resources: (SourceFile | string)[]): SourceFile[] =>
+	resources.map((resource, index) =>
+		typeof resource === 'string' ? { path: `${index}.poly`, text: resource } : resource,
+	);
 
-const compileOne = (source: string): string =>
+const build = (resources: (SourceFile | string)[], functions?: string): Record<string, string> =>
+	byPath(compile({ baseLocale: 'en', functions, resources: sources(resources) }).files);
+
+const failure = (resources: string[]): string => {
+	try {
+		build(resources);
+	} catch (error) {
+		if (error instanceof CompileError) {
+			return formatDiagnostic(error);
+		}
+		throw error;
+	}
+	throw new Error('expected compilation to fail');
+};
+
+// standalone messages need an identity offset map.
+const sourced = (source: string): SourcedMessage => ({
+	message: parseMessage(source),
+	origin: {
+		file: { path: 'm.poly', text: source },
+		id: { end: 0, start: 0 },
+		offsets: { end: source.length, length: source.length, runs: [{ derived: 0, source: 0 }] },
+	},
+});
+
+const compileOne = (source: string): string => compileLocales({ en: source });
+
+const compileLocales = (byLocale: Record<string, string>): string =>
 	compileMessage({
 		baseLocale: 'en',
 		functions: undefined,
-		messages: new Map([['en', parseMessage(source)]]),
-		path: ['m'],
-		registry: new IntlRegistry(),
-	}).content;
-
-const compileLocales = (sources: Record<string, string>): string =>
-	compileMessage({
-		baseLocale: 'en',
-		functions: undefined,
-		messages: new Map(Object.entries(sources).map(([locale, source]) => [locale, parseMessage(source)])),
+		messages: new Map(Object.entries(byLocale).map(([locale, source]) => [locale, sourced(source)])),
 		path: ['m'],
 		registry: new IntlRegistry(),
 	}).content;
@@ -81,31 +104,96 @@ describe('rejections', () => {
 		expect(() => compileOne('{$x :custom}')).toThrow(UnsupportedError);
 	});
 
-	it('names the message and locale of an unsupported function', () => {
-		const run = () => build(['@locale en\n---\n[a]\nb = {$x :custom}\n']);
-		expect(run).toThrow(UnsupportedError);
-		expect(run).toThrow('message a.b (en): unsupported function :custom');
+	it('locates an unsupported function in its resource', () => {
+		const resources = ['@locale en\n---\n[a]\nb = {$x :custom}\n'];
+		expect(() => build(resources)).toThrow(UnsupportedError);
+		expect(failure(resources)).toMatchInlineSnapshot(`
+			"error: unsupported function :custom: no functions module configured
+			 --> 0.poly:4:9
+			  |
+			4 | b = {$x :custom}
+			  |         ^^^^^^^
+			  |
+			  = note: in message a.b (en)"
+		`);
 	});
 
-	it('names the message of an unsupported function only its input type uses', () => {
-		expect(() => build(['@locale en\n---\na =\n  .input {$x :custom}\n  {{hi}}\n'])).toThrow(
-			'message a (en): unsupported function :custom',
-		);
+	it('locates an unsupported function only its input type uses', () => {
+		expect(failure(['@locale en\n---\na =\n  .input {$x :custom}\n  {{hi}}\n'])).toMatchInlineSnapshot(`
+			"error: unsupported function :custom: no functions module configured
+			 --> 0.poly:4:14
+			  |
+			4 |   .input {$x :custom}
+			  |              ^^^^^^^
+			  |
+			  = note: in message a (en)"
+		`);
 	});
 
-	it('names the message and locale of an invalid message', () => {
-		const run = () =>
-			build([
-				'@locale en\n---\nok = fine\n',
-				'@locale fr\n---\nok =\n  .input {$n :number}\n  .match $n\n  one {{un}}\n',
-			]);
-		expect(run).toThrow(MessageParseError);
-		expect(run).toThrow('message ok (fr): no catch-all variant with only * keys');
+	it('locates an invalid message in the translation that has it', () => {
+		const resources = [
+			'@locale en\n---\nok = fine\n',
+			'@locale fr\n---\nok =\n  .input {$n :number}\n  .match $n\n  one {{un}}\n',
+		];
+		expect(() => build(resources)).toThrow(MessageParseError);
+		expect(failure(resources)).toMatchInlineSnapshot(`
+			"error: no catch-all variant with only * keys
+			 --> 1.poly:6:3
+			  |
+			6 |   one {{un}}
+			  |   ^^^^^^^^^^
+			  |
+			  = note: in message ok (fr)"
+		`);
+	});
+
+	it('maps errors through resource escapes', () => {
+		expect(failure(['@locale en\n---\nm = \\u00e9t\\u00e9 {$x :date fields=bogus}\n']))
+			.toMatchInlineSnapshot(`
+			"error: invalid value bogus for option fields
+			 --> 0.poly:3:36
+			  |
+			3 | m = \\u00e9t\\u00e9 {$x :date fields=bogus}
+			  |                                    ^^^^^
+			  |
+			  = note: in message m (en)"
+		`);
+	});
+
+	it('locates a resource syntax error', () => {
+		expect(failure(['@locale en\n---\nm = a \\q\n'])).toMatchInlineSnapshot(`
+			"error: invalid escape \\q
+			 --> 0.poly:3:7
+			  |
+			3 | m = a \\q
+			  |       ^^"
+		`);
+	});
+
+	it('points a message missing from the base locale at its translation', () => {
+		expect(failure(['@locale en\n---\nm = hi\n', '@locale fr\n---\nm = salut\nn = extra\n']))
+			.toMatchInlineSnapshot(`
+			"error: message n has no entry for the base locale en
+			 --> 1.poly:4:1
+			  |
+			4 | n = extra
+			  | ^ translated here
+			  |
+			  = note: add n to the en resource"
+		`);
+	});
+
+	it('names the resource missing its @locale', () => {
+		expect(failure(['m = hi\n'])).toMatchInlineSnapshot(`
+			"error: resource is missing its @locale
+			 --> 0.poly
+			  = note: add a locale declaration, e.g. \`@locale en\`, before the \`---\` line"
+		`);
 	});
 
 	it('rejects markup in a translation when the base locale has none', () => {
 		expect(() => compileLocales({ en: 'Click here', fr: 'Cliquez {#link}ici{/link}' })).toThrow(
-			'message m (fr): has markup, but its base locale en has none',
+			'markup is absent from the base locale en',
 		);
 	});
 
@@ -113,5 +201,27 @@ describe('rejections', () => {
 		expect(() => compileLocales({ en: 'Read {#link}docs{/link}', fr: 'Lisez {#bold}la doc{/bold}' })).toThrow(
 			/\{#bold\}/,
 		);
+	});
+});
+
+describe('warnings', () => {
+	it('warns about a translation selector key absent from the base locale', () => {
+		const select = (key: string) =>
+			`m =\n  .input {$t :string}\n  .match $t\n  ${key} {{${key}}}\n  * {{other}}\n`;
+		const { warnings } = compile({
+			baseLocale: 'en',
+			resources: sources([`@locale en\n---\n${select('a')}`, `@locale fr\n---\n${select('b')}`]),
+		});
+		expect(warnings.map((warning) => formatDiagnostic(warning))).toMatchInlineSnapshot(`
+			[
+			  "warning[untyped-selector-key]: selector key "b" is absent from the base locale en
+			 --> 1.poly:6:3
+			  |
+			6 |   b {{b}}
+			  |   ^ not in $t's input type
+			  |
+			  = note: in message m (fr)",
+			]
+		`);
 	});
 });

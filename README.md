@@ -136,18 +136,29 @@ if later selectors rule out all variants for a preferred key, selection tries th
 to drive compilation from your own build, you can import from `@oomfware/polyglot/compiler`.
 
 ```ts
-import { compile } from '@oomfware/polyglot/compiler';
+import { compile, CompileError, formatDiagnostic } from '@oomfware/polyglot/compiler';
 
-const { files, warnings } = compile({
-	baseLocale: 'en',
-	resources: [enSource, frSource],
-});
+try {
+	const { files, warnings } = compile({
+		baseLocale: 'en',
+		resources: [
+			{ path: 'locales/en.poly', text: enSource },
+			{ path: 'locales/fr.poly', text: frSource },
+		],
+	});
 
-for (const { path, content } of files) {
-	// ...
-}
+	for (const { path, content } of files) {
+		// ...
+	}
 
-for (const warning of warnings) {
-	console.warn(warning.message);
+	for (const warning of warnings) {
+		console.warn(formatDiagnostic(warning));
+	}
+} catch (error) {
+	if (!(error instanceof CompileError)) {
+		throw error;
+	}
+	console.error(formatDiagnostic(error));
+	process.exitCode = 1;
 }
 ```

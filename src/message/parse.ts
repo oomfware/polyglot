@@ -1,12 +1,25 @@
 import type { Model } from 'messageformat';
-import { MessageSyntaxError, parseMessage as parseMf2, validate } from 'messageformat';
+import { MessageSyntaxError, validate } from 'messageformat';
+import { cstKey, messageFromCST, parseCST } from 'messageformat/cst';
+
+import { CompileError } from '../diagnostic.ts';
+import type { Span } from '../span.ts';
 
 export type { Model as Mf2 } from 'messageformat';
 
 /** thrown for syntactically or structurally invalid MF2. */
-export class MessageParseError extends Error {
-	constructor(message: string, options?: { cause?: unknown }) {
-		super(message, options);
+export class MessageParseError extends CompileError {
+	/**
+	 * @param error the error reported by `messageformat`
+	 * @param source the parser input
+	 */
+	constructor(error: MessageSyntaxError, source: string) {
+		const { label, message } = describe(error, source);
+		super(message, {
+			cause: error,
+			label,
+			span: error.start >= 0 ? { end: error.end, start: error.start } : undefined,
+		});
 		this.name = 'MessageParseError';
 	}
 }
@@ -28,19 +41,50 @@ const DESCRIPTIONS: Record<MessageSyntaxError['type'], string> = {
 	'parse-error': 'syntax error',
 };
 
-const describe = (error: MessageSyntaxError): string => {
-	const description = DESCRIPTIONS[error.type];
-	return error.start >= 0 ? `${description} at offset ${error.start}` : description;
+const describe = (error: MessageSyntaxError, source: string): { label?: string; message: string } => {
+	if (error.type === 'missing-syntax') {
+		// the expected token is only exposed through the error message.
+		const token = /^Missing (.+?)(?: at -?\d+)?$/s.exec(error.message)?.[1];
+		if (token !== undefined) {
+			const whitespace = token.trim() === '' || token === "' '";
+			const expected = whitespace ? 'expected whitespace' : `expected \`${token}\``;
+			// at EOF, the expected token may be just the first alternative the parser tried.
+			if (error.start >= source.length) {
+				return { label: whitespace ? undefined : expected, message: 'unexpected end of message' };
+			}
+			return { message: expected };
+		}
+	}
+	return { message: DESCRIPTIONS[error.type] };
 };
 
+/** a data model node that may carry its source position. */
+export type Spanned = { readonly [cstKey]?: Span };
+
+/**
+ * locate a data model node within its message source.
+ * @param node a node from a message returned by {@link parseMessage}
+ * @returns the node's span, or `undefined` when it was not parsed from source
+ */
+export const spanOf = (node: Spanned): Span | undefined => {
+	const cst = node[cstKey];
+	return cst === undefined ? undefined : { end: cst.end, start: cst.start };
+};
+
+/**
+ * parse and validate an MF2 message.
+ * @param source the message source
+ * @returns the message data model; use {@link spanOf} for node locations
+ * @throws MessageParseError when the message is invalid, with a span relative to `source`
+ */
 export const parseMessage = (source: string): Model.Message => {
 	try {
-		const message = parseMf2(source);
+		const message = messageFromCST(parseCST(source));
 		validate(message);
 		return message;
 	} catch (error) {
 		if (error instanceof MessageSyntaxError) {
-			throw new MessageParseError(describe(error), { cause: error });
+			throw new MessageParseError(error, source);
 		}
 		throw error;
 	}
