@@ -824,6 +824,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	inMessage(scopeOf(baseLocale, base), () => checkNesting(base.message));
 	const baseMarkup = collectMarkup(base.message);
 	const baseKeys = selectorKeys(base.message);
+	const baseInputs = new Set(inputUses(base.message).map(({ ref }) => ref.name));
 	for (const [locale, sourced] of messages) {
 		if (locale === baseLocale) {
 			continue;
@@ -845,6 +846,15 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		}
 		inMessage(scope, () => {
 			checkNesting(sourced.message);
+			for (const { ref } of inputUses(sourced.message)) {
+				if (!baseInputs.has(ref.name)) {
+					throw new CompileError(`variable $${ref.name} is absent from the base locale ${baseLocale}`, {
+						label: 'not an input of the base message',
+						notes: [`translations may only use the inputs of the ${baseLocale} message`],
+						span: spanOf(ref),
+					});
+				}
+			}
 			const localeMarkup = collectMarkup(sourced.message);
 			if (localeMarkup.first !== undefined && baseMarkup.first === undefined) {
 				throw new UnsupportedError(`markup is absent from the base locale ${baseLocale}`, localeMarkup.first);

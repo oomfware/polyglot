@@ -203,6 +203,24 @@ describe('rejections', () => {
 		);
 	});
 
+	it('rejects a translation variable absent from the base locale', () => {
+		expect(failure(['@locale en\n---\nm = Hello\n', '@locale fr\n---\nm = Salut {$name}\n']))
+			.toMatchInlineSnapshot(`
+			"error: variable $name is absent from the base locale en
+			 --> 1.poly:3:12
+			  |
+			3 | m = Salut {$name}
+			  |            ^^^^^ not an input of the base message
+			  |
+			  = note: translations may only use the inputs of the en message
+			  = note: in message m (fr)"
+		`);
+	});
+
+	it('allows a translation to use a subset of the base inputs', () => {
+		expect(() => build(['@locale en\n---\nm = {$a} {$b}\n', '@locale fr\n---\nm = {$b}\n'])).not.toThrow();
+	});
+
 	it.each([
 		['an unmatched closer', 'x{/b}', '{/b} has no matching {#b}'],
 		['a mismatched closer', '{#b}x{/i}', '{/i} cannot close {#b}'],
