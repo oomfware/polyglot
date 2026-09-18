@@ -48,6 +48,7 @@ const hash = (text: string): string => {
 
 export class IntlRegistry {
 	readonly #instances = new Map<string, IntlInstance>();
+	readonly #paths = new Set<string>();
 
 	intern(kind: IntlKind, locale: string, options: ResolvedOptions): IntlInstance {
 		const serialized = canonicalJson(options);
@@ -56,12 +57,15 @@ export class IntlRegistry {
 		if (existing !== undefined) {
 			return existing;
 		}
-		const instance: IntlInstance = {
-			kind,
-			locale,
-			options,
-			path: `intl/${kind}/${locale}_${hash(`${locale}|${serialized}`)}.ts`,
-		};
+		// locales are canonical BCP 47 tags, so they are safe in filenames.
+		const stem = `intl/${kind}/${locale}_${hash(`${locale}|${serialized}`)}`;
+		// distinct instances can share a hash.
+		let path = `${stem}.ts`;
+		for (let n = 2; this.#paths.has(path); n++) {
+			path = `${stem}_${n}.ts`;
+		}
+		this.#paths.add(path);
+		const instance: IntlInstance = { kind, locale, options, path };
 		this.#instances.set(key, instance);
 		return instance;
 	}
