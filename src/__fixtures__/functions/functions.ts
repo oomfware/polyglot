@@ -1,7 +1,11 @@
 import { defineFunction } from '../../index.ts';
 
 export const relativetime = defineFunction({
-	format(value: number, options: { numeric?: 'always' | 'auto'; unit: Intl.RelativeTimeFormatUnit }, locale) {
+	format(
+		value: number,
+		options: { numeric?: 'always' | 'auto'; unit: Intl.RelativeTimeFormatUnit },
+		{ locale },
+	) {
 		return new Intl.RelativeTimeFormat(locale, { numeric: options.numeric }).format(value, options.unit);
 	},
 });
@@ -11,13 +15,13 @@ export const dialect = defineFunction({
 	format(value: string) {
 		return value;
 	},
-	select(value: string, _options, _locale, keys) {
+	select(value: string, _options, keys) {
 		return [...new Set([value, value.split('-')[0]])].filter((key) => keys.includes(key));
 	},
 });
 
 const shout = defineFunction({
-	format(value: string, _options, locale) {
+	format(value: string, _options, { locale }) {
 		return value.toLocaleUpperCase(locale);
 	},
 });

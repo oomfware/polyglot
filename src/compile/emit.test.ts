@@ -313,7 +313,7 @@ describe('expression resolution', () => {
 	it('withholds reserved u: options from custom functions', () => {
 		const resources = sources(['@locale en\n---\nm = {$x :fn u:dir=rtl a=1}\n']);
 		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
-		expect(file.content).toContain('_f0.format(_v_x, { a: "1" }, "en")');
+		expect(file.content).toContain('_f0.format(_v_x, { a: "1" }, _c0)');
 	});
 
 	it('types an input by every annotation applied to it', () => {

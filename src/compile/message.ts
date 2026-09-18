@@ -57,6 +57,7 @@ interface Context {
 class ModuleImports {
 	readonly #prefix: string;
 	readonly #functions: string | undefined;
+	readonly #contexts = new Map<string, string>();
 	readonly #functionNames = new Map<string, string>();
 	readonly #names = new Map<string, string>();
 	readonly #lines: string[] = [];
@@ -91,6 +92,16 @@ class ModuleImports {
 		return `${helper}<typeof ${this.useFunction(fn)}>`;
 	}
 
+	// share one context object per locale instead of allocating it on every call.
+	useContext(locale: string): string {
+		let name = this.#contexts.get(locale);
+		if (name === undefined) {
+			name = `_c${this.#contexts.size}`;
+			this.#contexts.set(locale, name);
+		}
+		return name;
+	}
+
 	useIntl(instance: IntlInstance): string {
 		const existing = this.#names.get(instance.path);
 		if (existing !== undefined) {
@@ -103,7 +114,11 @@ class ModuleImports {
 	}
 
 	render(): string {
-		const types = [...this.#types, ...(this.usesMarkup ? ['MarkupPart'] : [])].toSorted();
+		const types = [
+			...this.#types,
+			...(this.#contexts.size > 0 ? ['FunctionContext'] : []),
+			...(this.usesMarkup ? ['MarkupPart'] : []),
+		].toSorted();
 		const lines = [`import type { ${types.join(', ')} } from '@oomfware/polyglot';`, ...this.#lines];
 		if (this.usesMarkup) {
 			lines.push(`import * as markup from '@oomfware/polyglot/runtime-markup';`);
@@ -119,7 +134,11 @@ class ModuleImports {
 			);
 			lines.push(`import { ${specifiers.join(', ')} } from ${quote(this.#functions!)};`);
 		}
-		return lines.toSorted().join('\n');
+		const contexts = Array.from(
+			this.#contexts,
+			([locale, name]) => `const ${name}: FunctionContext = { locale: ${JSON.stringify(locale)} };`,
+		);
+		return [...lines.toSorted(), ...contexts].join('\n');
 	}
 }
 
@@ -224,23 +243,22 @@ const bindableDeclaration = (expr: Mf2.Expression, ctx: Context): string | undef
 	return familyOf(fn.name) === 'custom' || resolveFormatter(fn) !== 'string' ? expr.arg.name : undefined;
 };
 
-const customArgs = (
-	arg: Mf2.Literal | Mf2.VariableRef | undefined,
-	fn: Mf2.FunctionRef,
-	ctx: Context,
-): string => {
-	const value = arg === undefined ? 'undefined' : operand(arg, 'string', ctx);
+const customOptions = (fn: Mf2.FunctionRef, ctx: Context): string => {
 	const options = Object.entries(fn.options ?? {}).map(
 		([name, option]) => `${propertyKey(name)}: ${operand(option, 'string', ctx)}`,
 	);
-	return `${value}, { ${options.join(', ')} }, ${JSON.stringify(ctx.locale)}`;
+	return `{ ${options.join(', ')} }`;
 };
+
+const customValue = (arg: Mf2.Literal | Mf2.VariableRef | undefined, ctx: Context): string =>
+	arg === undefined ? 'undefined' : operand(arg, 'string', ctx);
 
 const compileCustom = (
 	arg: Mf2.Literal | Mf2.VariableRef | undefined,
 	fn: Mf2.FunctionRef,
 	ctx: Context,
-): string => `${ctx.imports.useFunction(fn)}.format(${customArgs(arg, fn, ctx)})`;
+): string =>
+	`${ctx.imports.useFunction(fn)}.format(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${ctx.imports.useContext(ctx.locale)})`;
 
 const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
 	if (expr.functionRef === undefined && expr.arg?.type === 'variable') {
@@ -419,7 +437,8 @@ const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInf
 			if (keys.size === 0) {
 				return { family, preferences, setup: undefined };
 			}
-			const call = `${ctx.imports.useFunction(fn)}.select(${customArgs(arg, fn, ctx)}, ${JSON.stringify([...keys.keys()])})`;
+			const alias = ctx.imports.useFunction(fn);
+			const call = `${alias}.select(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${JSON.stringify([...keys.keys()])}, ${ctx.imports.useContext(ctx.locale)})`;
 			return { family, preferences, setup: `const ${preferences} = ${call};` };
 		}
 		if (family === 'datetime') {

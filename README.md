@@ -97,7 +97,7 @@ export const relativetime = defineFunction({
 	format(
 		value: number,
 		options: { numeric?: 'always' | 'auto'; unit: Intl.RelativeTimeFormatUnit },
-		locale,
+		{ locale },
 	) {
 		return new Intl.RelativeTimeFormat(locale, { numeric: options.numeric }).format(
 			value,
@@ -111,7 +111,7 @@ export const dialect = defineFunction({
 		return value;
 	},
 	// return the unique matching keys, most preferred first.
-	select(value: string, _options, _locale, keys) {
+	select(value: string, _options, keys) {
 		return [...new Set([value, value.split('-')[0]])].filter((key) => keys.includes(key));
 	},
 });

@@ -8,6 +8,12 @@ interface Frame<T> {
 
 export type { Part as MarkupPart, Renderers as MarkupRenderers } from './markup.ts';
 
+/** the call context passed to custom functions. */
+export interface FunctionContext {
+	/** the message branch's locale. */
+	locale: string;
+}
+
 /**
  * a custom MF2 function, exported by name from the functions module. implement `format` to use it
  * in a placeholder and `select` to use it as a selector.
@@ -16,20 +22,20 @@ export interface CustomFunction<V = unknown, O extends object = object> {
 	/**
 	 * format a value.
 	 * @param value the operand, or `undefined` when the expression has none
-	 * @param options the expression's options; literals arrive as strings
-	 * @param locale the message branch's locale
+	 * @param options expression options except reserved `u:` options; literals are strings
+	 * @param context the call context
 	 * @returns the formatted string
 	 */
-	format?(value: V, options: O, locale: string): string;
+	format?(value: V, options: O, context: FunctionContext): string;
 	/**
 	 * rank variant keys against a value.
 	 * @param value the operand, or `undefined` when the expression has none
-	 * @param options the expression's options; literals arrive as strings
-	 * @param locale the message branch's locale
+	 * @param options expression options except reserved `u:` options; literals are strings
 	 * @param keys the non-catch-all keys at this selector's position
+	 * @param context the call context
 	 * @returns unique matching entries from `keys`, most preferred first; empty if none match
 	 */
-	select?(value: V, options: O, locale: string, keys: readonly string[]): readonly string[];
+	select?(value: V, options: O, keys: readonly string[], context: FunctionContext): readonly string[];
 }
 
 type CustomMethods<V, O extends object, K extends keyof CustomFunction> = {

@@ -2,28 +2,31 @@
 
 // ===== messages/ago.ts =====
 
-import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
+import type { CustomValue, FunctionContext, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 import { relativetime as _f0 } from '../functions.ts';
 
+const _c0: FunctionContext = { locale: "fr" };
+const _c1: FunctionContext = { locale: "en" };
 const _m_ago = (
 	{ days: _v_days }: { days: CustomValue<typeof _f0> },
 	options?: MessageOptions
 ): string => {
 	switch (localeOf(options)) {
 		case "fr": {
-			return `Publié ${_f0.format(_v_days, { unit: "day" }, "fr")}`;
+			return `Publié ${_f0.format(_v_days, { unit: "day" }, _c0)}`;
 		}
 	}
-	return `Posted ${_f0.format(_v_days, { unit: "day" }, "en")}`;
+	return `Posted ${_f0.format(_v_days, { unit: "day" }, _c1)}`;
 };
 export { _m_ago as "ago" };
 
 // ===== messages/joined.ts =====
 
-import type { CustomOptions, CustomValue, MessageOptions } from '@oomfware/polyglot';
+import type { CustomOptions, CustomValue, FunctionContext, MessageOptions } from '@oomfware/polyglot';
 import { relativetime as _f0 } from '../functions.ts';
 
+const _c0: FunctionContext = { locale: "en" };
 const _m_joined = (
 	{ name: _v_name, unit: _v_unit, value: _v_value }: {
 		name: string | number;
@@ -35,7 +38,7 @@ const _m_joined = (
 	const _l_relative = _f0.format(
 		_v_value,
 		{ unit: _v_unit, numeric: "auto" },
-		"en"
+		_c0
 	);
 	return `${_v_name} joined ${_l_relative}, ${_l_relative} to be exact`;
 };
@@ -43,14 +46,15 @@ export { _m_joined as "joined" };
 
 // ===== messages/shouted.ts =====
 
-import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
+import type { CustomValue, FunctionContext, MessageOptions } from '@oomfware/polyglot';
 import { "text:shout" as _f0 } from '../functions.ts';
 
+const _c0: FunctionContext = { locale: "en" };
 const _m_shouted = (
 	{ word: _v_word }: { word: CustomValue<typeof _f0> },
 	options?: MessageOptions
 ): string => {
-	return `${_f0.format(_v_word, {}, "en")}!`;
+	return `${_f0.format(_v_word, {}, _c0)}!`;
 };
 export { _m_shouted as "shouted" };
 
@@ -58,20 +62,21 @@ export { _m_shouted as "shouted" };
 
 import _i0 from '../intl/plural/en_1ms1xky.ts';
 import _i1 from '../intl/number/en_1vhykit.ts';
-import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
+import type { CustomValue, FunctionContext, MessageOptions } from '@oomfware/polyglot';
 import { dialect as _f0 } from '../functions.ts';
 
+const _c0: FunctionContext = { locale: "en" };
 const _m_spelling = (
 	{ lang: _v_lang, n: _v_n }: { lang: CustomValue<typeof _f0>; n: number },
 	options?: MessageOptions
 ): string => {
-	const _s0 = _f0.select(_v_lang, {}, "en", ["en-GB", "en"]);
+	const _s0 = _f0.select(_v_lang, {}, ["en-GB", "en"], _c0);
 	for (const _k0 of _s0) {
 		switch (_k0) {
 			case "en-GB": {
 				switch (_i0.value.select(_v_n)) {
 					case "one": {
-						return `one colour in ${_f0.format(_v_lang, {}, "en")}`;
+						return `one colour in ${_f0.format(_v_lang, {}, _c0)}`;
 					}
 				}
 				break;
