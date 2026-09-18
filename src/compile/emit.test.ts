@@ -291,6 +291,13 @@ describe('generated paths and names', () => {
 	});
 });
 
+describe('expression resolution', () => {
+	it('types an input by every annotation applied to it', () => {
+		expect(compileOne('{$x} {$x :number}')).toContain('{ x: number }');
+		expect(compileOne('{$x :date} {$x :number}')).toContain('{ x: (Date | number) & number }');
+	});
+});
+
 describe('warnings', () => {
 	it('warns about a translation selector key absent from the base locale', () => {
 		const select = (key: string) =>

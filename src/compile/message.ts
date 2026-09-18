@@ -22,10 +22,7 @@ const inputBinding = (name: string): string => bindingName('_v_', name);
 
 const localBinding = (name: string): string => bindingName('_l_', name);
 
-const tsType = (fn: Mf2.FunctionRef | undefined, imports: ModuleImports): string => {
-	if (fn === undefined) {
-		return 'string | number';
-	}
+const tsType = (fn: Mf2.FunctionRef, imports: ModuleImports): string => {
 	switch (familyOf(fn.name)) {
 		case 'custom': {
 			return imports.useCustomType('CustomValue', fn);
@@ -41,6 +38,8 @@ const tsType = (fn: Mf2.FunctionRef | undefined, imports: ModuleImports): string
 		}
 	}
 };
+
+const UNANNOTATED_TYPE = 'string | number';
 
 const openUnion = (keys: Iterable<string>): string =>
 	Array.from(keys, (key) => JSON.stringify(key)).join(' | ') + ` | (string & {})`;
@@ -543,6 +542,54 @@ const eachExpression = (message: Mf2.Message, visit: (expr: Mf2.Expression) => v
 	}
 };
 
+const eachMarkup = (message: Mf2.Message, visit: (part: Mf2.Markup) => void): void => {
+	for (const pattern of patternsOf(message)) {
+		for (const part of pattern) {
+			if (typeof part === 'object' && part.type === 'markup') {
+				visit(part);
+			}
+		}
+	}
+};
+
+/** a reference to a caller-supplied variable. */
+interface InputUse {
+	ref: Mf2.VariableRef;
+	/** the function the reference is an operand or option of. */
+	fn: Mf2.FunctionRef | undefined;
+	/** the option the reference is the value of, if any. */
+	option: string | undefined;
+}
+
+// every reference that must come from the caller, in source order.
+const inputUses = (message: Mf2.Message): InputUse[] => {
+	const locals = new Set(
+		message.declarations.flatMap((declaration) => (declaration.type === 'local' ? [declaration.name] : [])),
+	);
+	const uses: InputUse[] = [];
+	const add = (
+		value: Mf2.Literal | Mf2.VariableRef | undefined,
+		fn: Mf2.FunctionRef | undefined,
+		option: string | undefined,
+	): void => {
+		if (value?.type === 'variable' && !locals.has(value.name)) {
+			uses.push({ ref: value, fn, option });
+		}
+	};
+	eachExpression(message, (expr) => {
+		add(expr.arg, expr.functionRef, undefined);
+		for (const [name, value] of Object.entries(expr.functionRef?.options ?? {})) {
+			add(value, expr.functionRef, name);
+		}
+	});
+	eachMarkup(message, (part) => {
+		for (const [name, value] of Object.entries(part.options ?? {})) {
+			add(value, undefined, name);
+		}
+	});
+	return uses;
+};
+
 interface MarkupUse {
 	first: Mf2.Markup | undefined;
 	/** the first open or standalone part of each element. */
@@ -552,16 +599,12 @@ interface MarkupUse {
 const collectMarkup = (message: Mf2.Message): MarkupUse => {
 	const names = new Map<string, Mf2.Markup>();
 	let first: Mf2.Markup | undefined;
-	for (const pattern of patternsOf(message)) {
-		for (const part of pattern) {
-			if (typeof part === 'object' && part.type === 'markup') {
-				first ??= part;
-				if (part.kind !== 'close' && !names.has(part.name)) {
-					names.set(part.name, part);
-				}
-			}
+	eachMarkup(message, (part) => {
+		first ??= part;
+		if (part.kind !== 'close' && !names.has(part.name)) {
+			names.set(part.name, part);
 		}
-	}
+	});
 	return { first, names };
 };
 
@@ -637,53 +680,53 @@ const selectorKeys = (message: Mf2.Message): Map<string, Map<string, Mf2.Literal
 	return keys;
 };
 
+const intersect = (types: Set<string>): string => {
+	if (types.size === 0) {
+		return UNANNOTATED_TYPE;
+	}
+	if (types.size === 1) {
+		return [...types][0];
+	}
+	return [...types].map((type) => (type.includes('|') ? `(${type})` : type)).join(' & ');
+};
+
 const collectInputs = (
 	message: Mf2.Message,
 	keys: Map<string, Map<string, Mf2.Literal>>,
 	imports: ModuleImports,
 ): Map<string, string> => {
-	const inputs = new Map<string, string>();
-	const locals = new Set<string>();
+	const declared = new Map<string, string>();
 	for (const declaration of message.declarations) {
 		if (declaration.type === 'input') {
-			inputs.set(declaration.name, tsType(declaration.value.functionRef, imports));
-		} else {
-			locals.add(declaration.name);
+			const fn = declaration.value.functionRef;
+			declared.set(declaration.name, fn === undefined ? UNANNOTATED_TYPE : tsType(fn, imports));
 		}
 	}
-	// defer type resolution to avoid registering unused custom-function imports.
-	const consider = (name: string, type: () => string): void => {
-		if (!locals.has(name) && !inputs.has(name)) {
-			inputs.set(name, type());
+	// an undeclared input must satisfy every annotation applied to it directly. built-in options and
+	// markup values have no formatter to supply a narrower type.
+	const uses = new Map<string, Set<string>>();
+	for (const { fn, option, ref } of inputUses(message)) {
+		if (declared.has(ref.name)) {
+			continue;
 		}
-	};
-	eachExpression(message, (expr) => {
-		const fn = expr.functionRef;
-		if (expr.arg?.type === 'variable') {
-			consider(expr.arg.name, () => tsType(fn, imports));
+		let types = uses.get(ref.name);
+		if (types === undefined) {
+			types = new Set();
+			uses.set(ref.name, types);
 		}
-		if (fn !== undefined && familyOf(fn.name) === 'custom') {
-			for (const [name, option] of Object.entries(fn.options ?? {})) {
-				if (option.type === 'variable') {
-					consider(
-						option.name,
-						() => `${imports.useCustomType('CustomOptions', fn)}[${JSON.stringify(name)}]`,
-					);
-				}
-			}
+		if (fn === undefined) {
+			continue;
 		}
-	});
-	// markup values have no formatter to supply a narrower input type.
-	for (const pattern of patternsOf(message)) {
-		for (const part of pattern) {
-			if (typeof part === 'object' && part.type === 'markup' && part.options !== undefined) {
-				for (const value of Object.values(part.options)) {
-					if (value.type === 'variable') {
-						consider(value.name, () => tsType(undefined, imports));
-					}
-				}
-			}
+		if (option === undefined) {
+			types.add(tsType(fn, imports));
+		} else if (familyOf(fn.name) === 'custom') {
+			types.add(`${imports.useCustomType('CustomOptions', fn)}[${JSON.stringify(option)}]`);
 		}
+	}
+
+	const inputs = new Map(declared);
+	for (const [name, types] of uses) {
+		inputs.set(name, intersect(types));
 	}
 	for (const [name, selected] of keys) {
 		if (selected.size > 0) {
