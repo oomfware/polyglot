@@ -77,9 +77,9 @@ polyglot --base <locale> --out <dir> [--in <dir>] [--functions <file>]
 | `-i`, `--in`        | directory searched recursively for `.poly` files (default: `.`) |
 | `-o`, `--out`       | directory to write generated modules into                       |
 
-polyglot owns its output directory and wipes it on each run, so renamed or removed keys leave no
-orphans behind. it compiles before touching the output, so a failed run leaves any prior output
-intact.
+polyglot replaces its output directory on each run to remove stale modules. it rejects non-empty
+directories without a `.polyglot` marker and directories containing its inputs. compilation and
+staging writes finish before existing output is moved or removed.
 
 ## custom functions
 
