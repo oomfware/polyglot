@@ -203,6 +203,19 @@ describe('rejections', () => {
 		);
 	});
 
+	it.each([
+		['an unmatched closer', 'x{/b}', '{/b} has no matching {#b}'],
+		['a mismatched closer', '{#b}x{/i}', '{/i} cannot close {#b}'],
+		['an unclosed opener', '{#b}x', '{#b} is never closed'],
+		['closer options', '{#b}x{/b foo=bar}', 'closing markup {/b} cannot have options or attributes'],
+	])('rejects %s', (_name, source, message) => {
+		expect(() => compileOne(source)).toThrow(message);
+	});
+
+	it('rejects unbalanced markup in a translation', () => {
+		expect(() => compileLocales({ en: '{#b}x{/b}', fr: '{#b}x' })).toThrow('{#b} is never closed');
+	});
+
 	it('rejects a key defined twice in one locale', () => {
 		expect(failure(['@locale en\n---\nm = one\n', '@locale en\n---\n\nm = two\n'])).toMatchInlineSnapshot(`
 			"error: message m is defined more than once for en

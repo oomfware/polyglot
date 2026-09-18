@@ -565,6 +565,47 @@ const collectMarkup = (message: Mf2.Message): MarkupUse => {
 	return { first, names };
 };
 
+// renderers build a tree, so spans must nest; MF2 itself permits unbalanced markup.
+const checkNesting = (message: Mf2.Message): void => {
+	for (const pattern of patternsOf(message)) {
+		const open: Mf2.Markup[] = [];
+		for (const part of pattern) {
+			if (typeof part !== 'object' || part.type !== 'markup') {
+				continue;
+			}
+			switch (part.kind) {
+				case 'close': {
+					if (Object.keys(part.options ?? {}).length > 0 || Object.keys(part.attributes ?? {}).length > 0) {
+						throw new UnsupportedError(
+							`closing markup {/${part.name}} cannot have options or attributes`,
+							part,
+						);
+					}
+					const top = open.pop();
+					if (top === undefined) {
+						throw new UnsupportedError(`{/${part.name}} has no matching {#${part.name}}`, part);
+					}
+					if (top.name !== part.name) {
+						throw new UnsupportedError(`{/${part.name}} cannot close {#${top.name}}`, part);
+					}
+					break;
+				}
+				case 'open': {
+					open.push(part);
+					break;
+				}
+				case 'standalone': {
+					break;
+				}
+			}
+		}
+		const unclosed = open.pop();
+		if (unclosed !== undefined) {
+			throw new UnsupportedError(`{#${unclosed.name}} is never closed`, unclosed);
+		}
+	}
+};
+
 // only direct input selectors can narrow public input types.
 const selectorKeys = (message: Mf2.Message): Map<string, Map<string, Mf2.Literal>> => {
 	const keys = new Map<string, Map<string, Mf2.Literal>>();
@@ -737,6 +778,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 
 	const warnings: CompileWarning[] = [];
 	// the base locale defines the public message type.
+	inMessage(scopeOf(baseLocale, base), () => checkNesting(base.message));
 	const baseMarkup = collectMarkup(base.message);
 	const baseKeys = selectorKeys(base.message);
 	for (const [locale, sourced] of messages) {
@@ -759,6 +801,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 			}
 		}
 		inMessage(scope, () => {
+			checkNesting(sourced.message);
 			const localeMarkup = collectMarkup(sourced.message);
 			if (localeMarkup.first !== undefined && baseMarkup.first === undefined) {
 				throw new UnsupportedError(`markup is absent from the base locale ${baseLocale}`, localeMarkup.first);
