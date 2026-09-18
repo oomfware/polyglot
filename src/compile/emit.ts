@@ -68,6 +68,17 @@ const parseFile = (file: SourceFile): Resource<string> => {
 	}
 };
 
+// canonical tags make locale comparison exact and keep them safe in generated filenames.
+const canonicalLocale = (tag: string): string | undefined => {
+	try {
+		return Intl.getCanonicalLocales(tag)[0];
+	} catch {
+		return undefined;
+	}
+};
+
+const LOCALE_NOTE = 'use a BCP 47 language tag, e.g. `en` or `pt-BR`';
+
 const localeOf = (file: SourceFile, resource: Resource<string>): string => {
 	const meta = resource.meta.find((entry) => entry.key === 'locale');
 	if (meta === undefined || meta.value === '') {
@@ -76,7 +87,11 @@ const localeOf = (file: SourceFile, resource: Resource<string>): string => {
 			notes: ['add a locale declaration, e.g. `@locale en`, before the `---` line'],
 		});
 	}
-	return meta.value;
+	const locale = canonicalLocale(meta.value);
+	if (locale === undefined) {
+		throw new CompileError(`invalid @locale ${JSON.stringify(meta.value)}`, { file, notes: [LOCALE_NOTE] });
+	}
+	return locale;
 };
 
 // the first definition in any locale, for diagnostics.
@@ -154,25 +169,50 @@ const checkFileCollisions = (groups: MessageGroup[]): void => {
 };
 
 const runtimeModule = (baseLocale: string, locales: string[]): string =>
-	`export const baseLocale = ${JSON.stringify(baseLocale)};
+	`export type Locale = ${locales.map((locale) => JSON.stringify(locale)).join(' | ')};
 
-export const availableLocales: readonly string[] = ${JSON.stringify(locales)};
+export const baseLocale: Locale = ${JSON.stringify(baseLocale)};
 
-export let LOCALE: string = baseLocale;
+export const availableLocales: readonly Locale[] = ${JSON.stringify(locales)};
 
-/** set the active locale, falling back to the base locale when the requested one is unavailable. */
-export const setLocale = (locale: string): void => {
-	if (availableLocales.includes(locale)) {
-		LOCALE = locale;
-		return;
+export let LOCALE: Locale = baseLocale;
+
+/**
+ * match a requested locale to an available one, dropping trailing subtags until one matches.
+ * falls back to the base locale when none does, or when the tag is invalid.
+ */
+export const resolveLocale = (locale: string): Locale => {
+	const exact = availableLocales.find((available) => available === locale);
+	if (exact !== undefined) {
+		return exact;
 	}
-	const language = locale.split('-')[0];
-	if (availableLocales.includes(language)) {
-		LOCALE = language;
-		return;
+	let tag: string;
+	try {
+		tag = Intl.getCanonicalLocales(locale)[0] ?? baseLocale;
+	} catch {
+		return baseLocale;
 	}
-	LOCALE = baseLocale;
+	for (;;) {
+		const match = availableLocales.find((available) => available === tag);
+		if (match !== undefined) {
+			return match;
+		}
+		const cut = tag.lastIndexOf('-');
+		if (cut === -1) {
+			return baseLocale;
+		}
+		tag = tag.slice(0, cut);
+	}
 };
+
+/** set the active locale, resolved with \`resolveLocale\`. */
+export const setLocale = (locale: string): void => {
+	LOCALE = resolveLocale(locale);
+};
+
+/** the locale a message call formats in: the per-call override, or the active locale. */
+export const localeOf = (options: { locale?: string } | undefined): Locale =>
+	options?.locale === undefined ? LOCALE : resolveLocale(options.locale);
 `;
 
 const indexModule = (groups: MessageGroup[]): string =>
@@ -188,7 +228,13 @@ const indexModule = (groups: MessageGroup[]): string =>
  *   `@locale`, or a message lacks a base-locale entry
  */
 export const compile = (options: CompileOptions): CompileResult => {
-	const { baseLocale, functions } = options;
+	const { functions } = options;
+	const baseLocale = canonicalLocale(options.baseLocale);
+	if (baseLocale === undefined) {
+		throw new CompileError(`invalid base locale ${JSON.stringify(options.baseLocale)}`, {
+			notes: [LOCALE_NOTE],
+		});
+	}
 	const parsed = options.resources.map((file): ParsedResource => {
 		const resource = parseFile(file);
 		return { file, locale: localeOf(file, resource), resource };

@@ -3,14 +3,14 @@
 // ===== messages/ago.ts =====
 
 import type { CustomValue, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 import { relativetime as _f0 } from '../functions.ts';
 
 const ago = (
 	{ days: _v_days }: { days: CustomValue<typeof _f0> },
 	options?: MessageOptions
 ): string => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return `Publié ${_f0.format(_v_days, { unit: "day" }, "fr")}`;
 		}
@@ -116,22 +116,43 @@ export * as m from './messages/_index.ts';
 
 // ===== runtime.ts =====
 
-export const baseLocale = "en";
-export const availableLocales: readonly string[] = ["en", "fr"];
-export let LOCALE: string = baseLocale;
-/** set the active locale, falling back to the base locale when the requested one is unavailable. */
-export const setLocale = (locale: string): void => {
-	if (availableLocales.includes(locale)) {
-		LOCALE = locale;
-		return;
+export type Locale = "en" | "fr";
+export const baseLocale: Locale = "en";
+export const availableLocales: readonly Locale[] = ["en", "fr"];
+export let LOCALE: Locale = baseLocale;
+/**
+ * match a requested locale to an available one, dropping trailing subtags until one matches.
+ * falls back to the base locale when none does, or when the tag is invalid.
+ */
+export const resolveLocale = (locale: string): Locale => {
+	const exact = availableLocales.find((available) => available === locale);
+	if (exact !== undefined) {
+		return exact;
 	}
-	const language = locale.split('-')[0];
-	if (availableLocales.includes(language)) {
-		LOCALE = language;
-		return;
+	let tag: string;
+	try {
+		tag = Intl.getCanonicalLocales(locale)[0] ?? baseLocale;
+	} catch {
+		return baseLocale;
 	}
-	LOCALE = baseLocale;
+	for (;;) {
+		const match = availableLocales.find((available) => available === tag);
+		if (match !== undefined) {
+			return match;
+		}
+		const cut = tag.lastIndexOf('-');
+		if (cut === -1) {
+			return baseLocale;
+		}
+		tag = tag.slice(0, cut);
+	}
 };
+/** set the active locale, resolved with `resolveLocale`. */
+export const setLocale = (locale: string): void => {
+	LOCALE = resolveLocale(locale);
+};
+/** the locale a message call formats in: the per-call override, or the active locale. */
+export const localeOf = (options: { locale?: string } | undefined): Locale => options?.locale === undefined ? LOCALE : resolveLocale(options.locale);
 
 // ===== index.ts =====
 

@@ -8,10 +8,10 @@ import _i1 from '../intl/number/fr_9ahuuo.ts';
 import _i2 from '../intl/plural/en_1ms1xky.ts';
 import _i3 from '../intl/number/en_1vhykit.ts';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const count = ({ n: _v_n }: { n: number }, options?: MessageOptions): MarkupPart[] => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			switch (_i0.value.select(_v_n)) {
 				case "one": {
@@ -54,10 +54,10 @@ export { count as "count" };
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const cta = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return [
 				markup.text("Cliquez "),
@@ -82,10 +82,10 @@ export { cta as "cta" };
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const docs = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return [
 				markup.text("Lisez "),
@@ -114,10 +114,10 @@ export { docs as "docs" };
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const notice = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return [
 				markup.text("Attention"),
@@ -157,10 +157,10 @@ export { profile as "profile" };
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const tour = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return [markup.text("Faites la visite guidée.")];
 		}
@@ -179,13 +179,13 @@ export { tour as "tour" };
 
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const update = (
 	{ url: _v_url }: { url: string | number },
 	options?: MessageOptions
 ): MarkupPart[] => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return [
 				markup.text("Voir "),
@@ -258,22 +258,43 @@ export * as m from './messages/_index.ts';
 
 // ===== runtime.ts =====
 
-export const baseLocale = "en";
-export const availableLocales: readonly string[] = ["en", "fr"];
-export let LOCALE: string = baseLocale;
-/** set the active locale, falling back to the base locale when the requested one is unavailable. */
-export const setLocale = (locale: string): void => {
-	if (availableLocales.includes(locale)) {
-		LOCALE = locale;
-		return;
+export type Locale = "en" | "fr";
+export const baseLocale: Locale = "en";
+export const availableLocales: readonly Locale[] = ["en", "fr"];
+export let LOCALE: Locale = baseLocale;
+/**
+ * match a requested locale to an available one, dropping trailing subtags until one matches.
+ * falls back to the base locale when none does, or when the tag is invalid.
+ */
+export const resolveLocale = (locale: string): Locale => {
+	const exact = availableLocales.find((available) => available === locale);
+	if (exact !== undefined) {
+		return exact;
 	}
-	const language = locale.split('-')[0];
-	if (availableLocales.includes(language)) {
-		LOCALE = language;
-		return;
+	let tag: string;
+	try {
+		tag = Intl.getCanonicalLocales(locale)[0] ?? baseLocale;
+	} catch {
+		return baseLocale;
 	}
-	LOCALE = baseLocale;
+	for (;;) {
+		const match = availableLocales.find((available) => available === tag);
+		if (match !== undefined) {
+			return match;
+		}
+		const cut = tag.lastIndexOf('-');
+		if (cut === -1) {
+			return baseLocale;
+		}
+		tag = tag.slice(0, cut);
+	}
 };
+/** set the active locale, resolved with `resolveLocale`. */
+export const setLocale = (locale: string): void => {
+	LOCALE = resolveLocale(locale);
+};
+/** the locale a message call formats in: the per-call override, or the active locale. */
+export const localeOf = (options: { locale?: string } | undefined): Locale => options?.locale === undefined ? LOCALE : resolveLocale(options.locale);
 
 // ===== index.ts =====
 

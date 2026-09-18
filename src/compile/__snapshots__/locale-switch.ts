@@ -3,13 +3,13 @@
 // ===== messages/account/role.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../../runtime.ts';
+import { localeOf } from '../../runtime.ts';
 
 const account_role = (
 	{ kind: _v_kind }: { kind: "admin" | (string & {}) },
 	options?: MessageOptions
 ): string => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			switch (String(_v_kind).normalize()) {
 				case "admin": {
@@ -34,10 +34,10 @@ export { account_role as "account.role" };
 // ===== messages/greeting.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const greeting = (_params?: Record<string, never>, options?: MessageOptions): string => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return "Bonjour !";
 		}
@@ -51,13 +51,13 @@ export { greeting as "greeting" };
 import _i0 from '../intl/number/fr_bsx7v9.ts';
 import _i1 from '../intl/number/en_1xkjpa5.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const price = (
 	{ amount: _v_amount }: { amount: number },
 	options?: MessageOptions
 ): string => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return `Total : ${_i0.value.format(_v_amount)}`;
 		}
@@ -73,13 +73,13 @@ import _i1 from '../intl/number/fr_9ahuuo.ts';
 import _i2 from '../intl/plural/en_1ms1xky.ts';
 import _i3 from '../intl/number/en_1vhykit.ts';
 import type { MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const unread = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			switch (_i0.value.select(_v_count)) {
 				case "one": {
@@ -106,13 +106,13 @@ export { unread as "unread" };
 // ===== messages/welcome.ts =====
 
 import type { MessageOptions } from '@oomfware/polyglot';
-import { LOCALE } from '../runtime.ts';
+import { localeOf } from '../runtime.ts';
 
 const welcome = (
 	{ name: _v_name }: { name: string | number },
 	options?: MessageOptions
 ): string => {
-	switch (options?.locale ?? LOCALE) {
+	switch (localeOf(options)) {
 		case "fr": {
 			return `Bienvenue, ${_v_name} !`;
 		}
@@ -189,22 +189,43 @@ export * as m from './messages/_index.ts';
 
 // ===== runtime.ts =====
 
-export const baseLocale = "en";
-export const availableLocales: readonly string[] = ["en", "fr"];
-export let LOCALE: string = baseLocale;
-/** set the active locale, falling back to the base locale when the requested one is unavailable. */
-export const setLocale = (locale: string): void => {
-	if (availableLocales.includes(locale)) {
-		LOCALE = locale;
-		return;
+export type Locale = "en" | "fr";
+export const baseLocale: Locale = "en";
+export const availableLocales: readonly Locale[] = ["en", "fr"];
+export let LOCALE: Locale = baseLocale;
+/**
+ * match a requested locale to an available one, dropping trailing subtags until one matches.
+ * falls back to the base locale when none does, or when the tag is invalid.
+ */
+export const resolveLocale = (locale: string): Locale => {
+	const exact = availableLocales.find((available) => available === locale);
+	if (exact !== undefined) {
+		return exact;
 	}
-	const language = locale.split('-')[0];
-	if (availableLocales.includes(language)) {
-		LOCALE = language;
-		return;
+	let tag: string;
+	try {
+		tag = Intl.getCanonicalLocales(locale)[0] ?? baseLocale;
+	} catch {
+		return baseLocale;
 	}
-	LOCALE = baseLocale;
+	for (;;) {
+		const match = availableLocales.find((available) => available === tag);
+		if (match !== undefined) {
+			return match;
+		}
+		const cut = tag.lastIndexOf('-');
+		if (cut === -1) {
+			return baseLocale;
+		}
+		tag = tag.slice(0, cut);
+	}
 };
+/** set the active locale, resolved with `resolveLocale`. */
+export const setLocale = (locale: string): void => {
+	LOCALE = resolveLocale(locale);
+};
+/** the locale a message call formats in: the per-call override, or the active locale. */
+export const localeOf = (options: { locale?: string } | undefined): Locale => options?.locale === undefined ? LOCALE : resolveLocale(options.locale);
 
 // ===== index.ts =====
 

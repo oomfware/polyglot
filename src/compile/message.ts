@@ -105,7 +105,7 @@ class ModuleImports {
 			lines.push(`import * as markup from '@oomfware/polyglot/runtime-markup';`);
 		}
 		if (this.usesLocale) {
-			lines.push(`import { LOCALE } from '${this.#prefix}runtime.ts';`);
+			lines.push(`import { localeOf } from '${this.#prefix}runtime.ts';`);
 		}
 		if (this.#functionNames.size > 0) {
 			// MF2 names like `ns:fn` need string export names.
@@ -798,7 +798,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		body = baseBody;
 	} else {
 		imports.usesLocale = true;
-		body = `switch (options?.locale ?? LOCALE) { ${branches.join(' ')} } ${baseBody}`;
+		body = `switch (localeOf(options)) { ${branches.join(' ')} } ${baseBody}`;
 	}
 
 	const inputs = [

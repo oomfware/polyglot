@@ -19,6 +19,7 @@ const markupPath = fileURLToPath(new URL('../markup.ts', import.meta.url));
 
 interface Generated {
 	m: Record<string, (inputs?: unknown, options?: unknown) => string>;
+	resolveLocale: (locale: string) => string;
 	setLocale: (locale: string) => void;
 }
 
@@ -90,6 +91,40 @@ describe('locale switching', () => {
 		setLocale('fr');
 		expect(m['greeting'](undefined, { locale: 'en' })).toBe('Hello!');
 		expect(m['unread']({ count: 1 }, { locale: 'en' })).toBe('You have 1 new message.');
+	});
+});
+
+describe('locale resolution', () => {
+	let generated: Generated;
+
+	beforeAll(async () => {
+		generated = await buildAndImport('.e2e-tmp-resolve', [
+			{ path: 'en.poly', text: '@locale en\n---\nm = hello\n' },
+			{ path: 'fr.poly', text: '@locale fr\n---\nm = bonjour\n' },
+			{ path: 'zh.poly', text: '@locale zh-Hant\n---\nm = 你好\n' },
+		]);
+	});
+
+	afterAll(() => {
+		cleanup('.e2e-tmp-resolve');
+	});
+
+	it('drops trailing subtags until a locale matches', () => {
+		const { resolveLocale } = generated;
+		expect(resolveLocale('fr-CA')).toBe('fr');
+		expect(resolveLocale('FR-ca')).toBe('fr');
+		expect(resolveLocale('zh-Hant-TW')).toBe('zh-Hant');
+		expect(resolveLocale('zh')).toBe('en');
+		expect(resolveLocale('not a tag')).toBe('en');
+	});
+
+	it('resolves per-call overrides the same way as setLocale', () => {
+		const { m, setLocale } = generated;
+		setLocale('en');
+		expect(m['m'](undefined, { locale: 'fr-CA' })).toBe('bonjour');
+		setLocale('fr-CA');
+		expect(m['m']()).toBe('bonjour');
+		setLocale('en');
 	});
 });
 

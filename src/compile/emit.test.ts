@@ -239,6 +239,19 @@ describe('rejections', () => {
 			'message café is defined more than once for en',
 		);
 	});
+
+	it('rejects an invalid locale tag', () => {
+		expect(() => build(['@locale en_US\n---\nm = hi\n'])).toThrow('invalid @locale "en_US"');
+		expect(() => compile({ baseLocale: 'not a tag', resources: [] })).toThrow('invalid base locale');
+	});
+});
+
+describe('locales', () => {
+	it('canonicalizes locale tags', () => {
+		const files = build(['@locale en\n---\nm = hi\n', '@locale PT-br\n---\nm = oi\n']);
+		expect(files['runtime.ts']).toContain(`export type Locale = "en" | "pt-BR";`);
+		expect(files['messages/m.ts']).toContain(`case "pt-BR"`);
+	});
 });
 
 describe('warnings', () => {
