@@ -15,8 +15,7 @@ npm install --save-dev @oomfware/polyglot
 
 resources are written in the draft [message-resource][message-resources-draft] format.
 
-[message-resources-draft]:
-	https://github.com/w3c/i18n-discuss/blob/gh-pages/explainers/message-resources.md
+[message-resources-draft]: https://github.com/w3c/message-resources
 
 ```
 @locale en
