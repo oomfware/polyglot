@@ -1,3 +1,8 @@
 @locale fr
 ---
 ago = Publié {$days :relativetime unit=day}
+reminder =
+  .input {$n :integer}
+  .match $n
+  one {{Un rappel {$days :relativetime unit=day}}}
+  *   {{Rappels {$days :relativetime unit=day}}}

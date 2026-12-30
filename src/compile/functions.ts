@@ -96,12 +96,10 @@ const enumerated = (name: string, value: Mf2.Literal | Mf2.VariableRef, allowed:
 	return raw;
 };
 
+// `:integer` rounds its operand, so its formatter needs no rounding options.
 const numberOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	const isInteger = fn.name === 'integer';
-	// match the `Math.round` used for exact-key selection, including negative ties.
-	const options: ResolvedOptions = isInteger
-		? { maximumFractionDigits: 0, roundingMode: 'halfCeil', style: 'decimal' }
-		: { style: 'decimal' };
+	const options: ResolvedOptions = {};
 	const numeric = isInteger ? INTEGER_NUMERIC_OPTIONS : NUMBER_DIGIT_OPTIONS;
 	const strings = isInteger ? INTEGER_STRING_OPTIONS : NUMBER_STRING_OPTIONS;
 	for (const [name, value] of Object.entries(fn.options ?? {})) {
@@ -285,7 +283,7 @@ export const resolvePluralSelector = (fn: Mf2.FunctionRef): PluralSelector => {
 	}
 	const number = numberOptions(fn);
 	// exact matching does not use plural rules but still needs valid options.
-	const options: ResolvedOptions = { type: number.select === 'ordinal' ? 'ordinal' : 'cardinal' };
+	const options: ResolvedOptions = number.select === 'ordinal' ? { type: 'ordinal' } : {};
 	for (const name of PLURAL_OPTIONS) {
 		const value = number[name];
 		if (value !== undefined) {

@@ -74,29 +74,25 @@ describe('resolveFormatter', () => {
 	});
 
 	describe(':number', () => {
-		it('defaults to a decimal style with no other options', () => {
-			expect(formatterOptions('number')).toEqual({ style: 'decimal' });
+		it('has no options by default', () => {
+			expect(formatterOptions('number')).toEqual({});
 		});
 
 		it('parses every digit option to a number', () => {
 			expect(formatterOptions('number', { minimumFractionDigits: '2' })).toEqual({
 				minimumFractionDigits: 2,
-				style: 'decimal',
 			});
 			expect(formatterOptions('number', { maximumFractionDigits: '0' })).toEqual({
 				maximumFractionDigits: 0,
-				style: 'decimal',
 			});
 			expect(
 				formatterOptions('number', { maximumSignificantDigits: '3', minimumSignificantDigits: '2' }),
-			).toEqual({ maximumSignificantDigits: 3, minimumSignificantDigits: 2, style: 'decimal' });
+			).toEqual({ maximumSignificantDigits: 3, minimumSignificantDigits: 2 });
 			expect(formatterOptions('number', { minimumIntegerDigits: '4' })).toEqual({
 				minimumIntegerDigits: 4,
-				style: 'decimal',
 			});
 			expect(formatterOptions('number', { roundingIncrement: '5' })).toEqual({
 				roundingIncrement: 5,
-				style: 'decimal',
 			});
 		});
 
@@ -112,24 +108,21 @@ describe('resolveFormatter', () => {
 				roundingMode: 'halfUp',
 				roundingPriority: 'morePrecision',
 				signDisplay: 'always',
-				style: 'decimal',
 				trailingZeroDisplay: 'stripIfInteger',
 			});
 		});
 
 		it('collapses useGrouping=never to false but passes other values through', () => {
 			expect(formatterOptions('number', { useGrouping: 'never' })).toEqual({
-				style: 'decimal',
 				useGrouping: false,
 			});
 			expect(formatterOptions('number', { useGrouping: 'always' })).toEqual({
-				style: 'decimal',
 				useGrouping: 'always',
 			});
 		});
 
 		it('drops select from the formatter options', () => {
-			expect(formatterOptions('number', { select: 'ordinal' })).toEqual({ style: 'decimal' });
+			expect(formatterOptions('number', { select: 'ordinal' })).toEqual({});
 		});
 
 		it('rejects a non-integer digit option', () => {
@@ -150,10 +143,8 @@ describe('resolveFormatter', () => {
 	});
 
 	describe(':integer', () => {
-		const INTEGER = { maximumFractionDigits: 0, roundingMode: 'halfCeil', style: 'decimal' };
-
-		it('defaults to a zero-fraction decimal style rounding half up', () => {
-			expect(formatterOptions('integer')).toEqual(INTEGER);
+		it('has no options by default', () => {
+			expect(formatterOptions('integer')).toEqual({});
 		});
 
 		it('honours the integer-specific options', () => {
@@ -163,28 +154,27 @@ describe('resolveFormatter', () => {
 					minimumIntegerDigits: '2',
 					signDisplay: 'always',
 				}),
-			).toEqual({ ...INTEGER, maximumSignificantDigits: 3, minimumIntegerDigits: 2, signDisplay: 'always' });
+			).toEqual({ maximumSignificantDigits: 3, minimumIntegerDigits: 2, signDisplay: 'always' });
 		});
 
 		it('collapses useGrouping=never to false', () => {
 			expect(formatterOptions('integer', { useGrouping: 'never' })).toEqual({
-				...INTEGER,
 				useGrouping: false,
 			});
 		});
 
-		it('ignores options that do not apply to integers', () => {
+		it('ignores inherited options that do not apply to integers', () => {
 			expect(
 				formatterOptions('integer', {
 					maximumFractionDigits: '2',
 					minimumFractionDigits: '2',
 					roundingMode: 'halfUp',
 				}),
-			).toEqual(INTEGER);
+			).toEqual({});
 		});
 
 		it('drops select from the formatter options', () => {
-			expect(formatterOptions('integer', { select: 'ordinal' })).toEqual(INTEGER);
+			expect(formatterOptions('integer', { select: 'ordinal' })).toEqual({});
 		});
 	});
 
@@ -367,7 +357,7 @@ describe('resolveFormatter', () => {
 
 describe('resolvePluralSelector', () => {
 	it('defaults :number to cardinal selection across categories', () => {
-		expect(resolvePluralSelector(fn('number'))).toEqual({ exactOnly: false, options: { type: 'cardinal' } });
+		expect(resolvePluralSelector(fn('number'))).toEqual({ exactOnly: false, options: {} });
 	});
 
 	it('reads ordinal selection from select', () => {
@@ -380,34 +370,34 @@ describe('resolvePluralSelector', () => {
 	it('treats select=plural as cardinal selection', () => {
 		expect(resolvePluralSelector(fn('number', { select: 'plural' }))).toEqual({
 			exactOnly: false,
-			options: { type: 'cardinal' },
+			options: {},
 		});
 	});
 
-	it('marks select=exact as exact-only with a valid fallback type', () => {
+	it('marks select=exact as exact-only', () => {
 		expect(resolvePluralSelector(fn('number', { select: 'exact' }))).toEqual({
 			exactOnly: true,
-			options: { type: 'cardinal' },
+			options: {},
 		});
 	});
 
-	it('forces a zero-fraction cardinal selector for :integer', () => {
+	it('needs no rounding options for :integer', () => {
 		expect(resolvePluralSelector(fn('integer'))).toEqual({
 			exactOnly: false,
-			options: { maximumFractionDigits: 0, roundingMode: 'halfCeil', type: 'cardinal' },
+			options: {},
 		});
 	});
 
 	it('shares rounding options with the formatter', () => {
 		expect(
 			resolvePluralSelector(fn('number', { maximumFractionDigits: '0', roundingMode: 'floor' })).options,
-		).toEqual({ maximumFractionDigits: 0, roundingMode: 'floor', type: 'cardinal' });
+		).toEqual({ maximumFractionDigits: 0, roundingMode: 'floor' });
 	});
 
 	it('propagates the digit options that steer plural category selection', () => {
 		expect(resolvePluralSelector(fn('number', { minimumFractionDigits: '2' }))).toEqual({
 			exactOnly: false,
-			options: { minimumFractionDigits: 2, type: 'cardinal' },
+			options: { minimumFractionDigits: 2 },
 		});
 	});
 

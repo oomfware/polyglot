@@ -24,8 +24,8 @@ export { _m_ago as "ago" };
 // ===== messages/greeting.ts =====
 
 import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { MessageOptions } from '../runtime.ts';
 import { daypart as _f0 } from '../functions.ts';
-import { type MessageOptions } from '../runtime.ts';
 
 const _c0: FunctionContext = { locale: "en" };
 const _m_greeting = (
@@ -34,10 +34,8 @@ const _m_greeting = (
 ): string => {
 	const _s0 = [_f0.select(_v_hour, {}, _c0)].flat();
 	for (const _k0 of _s0) {
-		switch (_k0) {
-			case "morning": {
-				return "Good morning";
-			}
+		if (_k0 === "morning") {
+			return "Good morning";
 		}
 	}
 	return "Good evening";
@@ -47,8 +45,8 @@ export { _m_greeting as "greeting" };
 // ===== messages/joined.ts =====
 
 import type { CustomOptions, CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { MessageOptions } from '../runtime.ts';
 import { relativetime as _f0 } from '../functions.ts';
-import { type MessageOptions } from '../runtime.ts';
 
 const _c0: FunctionContext = { locale: "en" };
 const _m_joined = (
@@ -59,20 +57,50 @@ const _m_joined = (
 	},
 	options?: MessageOptions
 ): string => {
-	const _l_relative = _f0.format(
+	return `${_v_name} joined ${_f0.format(
 		_v_value,
 		{ unit: _v_unit, numeric: "auto" },
 		_c0
-	);
-	return `${_v_name} joined ${_l_relative}, ${_l_relative} to be exact`;
+	)}, ${_f0.format(_v_value, { unit: _v_unit, numeric: "auto" }, _c0)} to be exact`;
 };
 export { _m_joined as "joined" };
+
+// ===== messages/reminder.ts =====
+
+import _i0 from '../intl/plural/fr_uwkorv.ts';
+import _i1 from '../intl/plural/en_1aobjfs.ts';
+import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import { getLocale, type MessageOptions } from '../runtime.ts';
+import { relativetime as _f0 } from '../functions.ts';
+
+const _c0: FunctionContext = { locale: "fr" };
+const _c1: FunctionContext = { locale: "en" };
+const _m_reminder = (
+	{ days: _v_days, n: _v_n }: { days: CustomValue<typeof _f0>; n: number },
+	options?: MessageOptions
+): string => {
+	switch (options?.locale ?? getLocale()) {
+		case "fr": {
+			const _p0 = _i0.value.select(Math.round(_v_n));
+			if (_p0 === "one") {
+				return `Un rappel ${_f0.format(_v_days, { unit: "day" }, _c0)}`;
+			}
+			return `Rappels ${_f0.format(_v_days, { unit: "day" }, _c0)}`;
+		}
+	}
+	const _p0 = _i1.value.select(Math.round(_v_n));
+	if (_p0 === "one") {
+		return `One reminder ${_f0.format(_v_days, { unit: "day" }, _c1)}`;
+	}
+	return `Reminders ${_f0.format(_v_days, { unit: "day" }, _c1)}`;
+};
+export { _m_reminder as "reminder" };
 
 // ===== messages/shouted.ts =====
 
 import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { MessageOptions } from '../runtime.ts';
 import { "text:shout" as _f0 } from '../functions.ts';
-import { type MessageOptions } from '../runtime.ts';
 
 const _c0: FunctionContext = { locale: "en" };
 const _m_shouted = (
@@ -85,11 +113,11 @@ export { _m_shouted as "shouted" };
 
 // ===== messages/spelling.ts =====
 
-import _i0 from '../intl/plural/en_17x3ue6.ts';
-import _i1 from '../intl/number/en_1ur2qpd.ts';
+import _i0 from '../intl/plural/en_1aobjfs.ts';
+import _i1 from '../intl/number/en_1aobjfs.ts';
 import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { MessageOptions } from '../runtime.ts';
 import { dialect as _f0 } from '../functions.ts';
-import { type MessageOptions } from '../runtime.ts';
 
 const _c0: FunctionContext = { locale: "en" };
 const _m_spelling = (
@@ -97,48 +125,45 @@ const _m_spelling = (
 	options?: MessageOptions
 ): string => {
 	const _s0 = [_f0.select(_v_lang, {}, _c0)].flat();
+	const _p1 = _i0.value.select(Math.round(_v_n));
 	for (const _k0 of _s0) {
-		switch (_k0) {
-			case "en-GB": {
-				switch (_i0.value.select(_v_n)) {
-					case "one": {
-						return `one colour in ${_f0.format(_v_lang, {}, _c0)}`;
-					}
-				}
-				break;
-			}
-			case "en": {
-				return `${_i1.value.format(_v_n)} colors`;
+		if (_k0 === "en-GB") {
+			if (_p1 === "one") {
+				return `one colour in ${_f0.format(_v_lang, {}, _c0)}`;
 			}
 		}
+		if (_k0 === "en") {
+			return `${_i1.value.format(Math.round(_v_n))} colors`;
+		}
 	}
-	return `${_i1.value.format(_v_n)} things`;
+	return `${_i1.value.format(Math.round(_v_n))} things`;
 };
 export { _m_spelling as "spelling" };
 
-// ===== intl/plural/en_17x3ue6.ts =====
+// ===== intl/plural/fr_uwkorv.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => pluralRules(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
-));
+export default /* @__PURE__ */ lazy(() => pluralRules("fr", {}));
 
-// ===== intl/number/en_1ur2qpd.ts =====
+// ===== intl/plural/en_1aobjfs.ts =====
+
+import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+
+export default /* @__PURE__ */ lazy(() => pluralRules("en", {}));
+
+// ===== intl/number/en_1aobjfs.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
-));
+export default /* @__PURE__ */ lazy(() => numberFormat("en", {}));
 
 // ===== _messages.ts =====
 
 export { "ago" } from './messages/ago.ts';
 export { "greeting" } from './messages/greeting.ts';
 export { "joined" } from './messages/joined.ts';
+export { "reminder" } from './messages/reminder.ts';
 export { "shouted" } from './messages/shouted.ts';
 export { "spelling" } from './messages/spelling.ts';
 

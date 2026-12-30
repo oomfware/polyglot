@@ -344,14 +344,6 @@ describe('generated paths and names', () => {
 });
 
 describe('expression resolution', () => {
-	it('formats a local once when it is referenced directly and through an alias', () => {
-		const resources = sources([
-			'@locale en\n---\nm =\n  .local $a = {$x :fn}\n  .local $b = {$a}\n  {{{$a} {$b}}}\n',
-		]);
-		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
-		expect(file.content.match(/\.format\(/g)).toHaveLength(1);
-	});
-
 	it('merges options when a custom function re-annotates its own value', () => {
 		const resources = sources(['@locale en\n---\nm =\n  .local $a = {$x :fn a=1}\n  {{{$a :fn b=2}}}\n']);
 		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;

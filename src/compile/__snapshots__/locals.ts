@@ -2,42 +2,38 @@
 
 // ===== messages/balance.ts =====
 
-import _i0 from '../intl/number/en_1xkjpa5.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/number/en_1icb3w0.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_balance = (
 	{ amount: _v_amount }: { amount: number },
 	options?: MessageOptions
 ): string => {
-	const _l_money = _i0.value.format(_v_amount);
-	return `Balance: ${_l_money} (pending ${_l_money})`;
+	return `Balance: ${_i0.value.format(_v_amount)} (pending ${_i0.value.format(_v_amount)})`;
 };
 export { _m_balance as "balance" };
 
 // ===== messages/basket.ts =====
 
-import _i0 from '../intl/plural/en_17x3ue6.ts';
-import _i1 from '../intl/number/en_1a0wu7q.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/plural/en_1aobjfs.ts';
+import _i1 from '../intl/number/en_1aobjfs.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_basket = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
-	switch (_i0.value.select(_v_count)) {
-		case "one": {
-			const _l_n = _i1.value.format(Math.round(_v_count));
-			return `${_l_n} item, ${_l_n} remaining`;
-		}
+	const _p0 = _i0.value.select(Math.round(_v_count));
+	if (_p0 === "one") {
+		return `${_i1.value.format(Math.round(_v_count))} item, ${_i1.value.format(Math.round(_v_count))} remaining`;
 	}
-	const _l_n = _i1.value.format(Math.round(_v_count));
-	return `${_l_n} items, ${_l_n} remaining`;
+	return `${_i1.value.format(Math.round(_v_count))} items, ${_i1.value.format(Math.round(_v_count))} remaining`;
 };
 export { _m_basket as "basket" };
 
 // ===== messages/greeting.ts =====
 
-import { type MessageOptions } from '../runtime.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_greeting = (
 	{ name: _v_name }: { name: string },
@@ -49,27 +45,26 @@ export { _m_greeting as "greeting" };
 
 // ===== messages/likes.ts =====
 
-import _i0 from '../intl/plural/en_1c6491l.ts';
-import _i1 from '../intl/number/en_1ur2qpd.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/plural/en_1aobjfs.ts';
+import _i1 from '../intl/number/en_1aobjfs.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_likes = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
-	switch (_i0.value.select(_v_count)) {
-		case "one": {
-			return `${_i1.value.format(_v_count)} like`;
-		}
+	const _p0 = _i0.value.select(_v_count);
+	if (_p0 === "one") {
+		return `${_i1.value.format(Math.round(_v_count))} like`;
 	}
-	return `${_i1.value.format(_v_count)} likes`;
+	return `${_i1.value.format(Math.round(_v_count))} likes`;
 };
 export { _m_likes as "likes" };
 
 // ===== messages/pending.ts =====
 
-import _i0 from '../intl/number/en_1xkjpa5.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/number/en_1icb3w0.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_pending = (
 	{ amount: _v_amount }: { amount: number },
@@ -81,23 +76,21 @@ export { _m_pending as "pending" };
 
 // ===== messages/requests.ts =====
 
-import _i0 from '../intl/plural/en_1c6491l.ts';
-import _i1 from '../intl/number/en_1a0wu7q.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/plural/en_1aobjfs.ts';
+import _i1 from '../intl/number/en_1aobjfs.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_requests = (
 	{ count: _v_count }: { count: number },
 	options?: MessageOptions
 ): string => {
-	switch (_v_count) {
-		case 0: {
-			return "No requests";
-		}
+	const _s0 = _v_count;
+	const _p1 = _i0.value.select(_v_count);
+	if (_s0 === 0) {
+		return "No requests";
 	}
-	switch (_i0.value.select(_v_count)) {
-		case "one": {
-			return `${_i1.value.format(_v_count)} request`;
-		}
+	if (_p1 === "one") {
+		return `${_i1.value.format(_v_count)} request`;
 	}
 	return `${_i1.value.format(_v_count)} requests`;
 };
@@ -105,21 +98,21 @@ export { _m_requests as "requests" };
 
 // ===== messages/rounded.ts =====
 
-import _i0 from '../intl/number/en_1xkjpa5.ts';
-import _i1 from '../intl/number/en_1ur2qpd.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/number/en_1icb3w0.ts';
+import _i1 from '../intl/number/en_1aobjfs.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_rounded = (
 	{ value: _v_value }: { value: number },
 	options?: MessageOptions
 ): string => {
-	return `${_i0.value.format(_v_value)} is about ${_i1.value.format(_v_value)}`;
+	return `${_i0.value.format(_v_value)} is about ${_i1.value.format(Math.round(_v_value))}`;
 };
 export { _m_rounded as "rounded" };
 
 // ===== messages/welcome.ts =====
 
-import { type MessageOptions } from '../runtime.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_welcome = (
 	{ name: _v_name }: { name: string },
@@ -129,50 +122,26 @@ const _m_welcome = (
 };
 export { _m_welcome as "welcome" };
 
-// ===== intl/number/en_1xkjpa5.ts =====
+// ===== intl/number/en_1icb3w0.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
-	{ minimumFractionDigits: 2, style: "decimal" }
+	{ minimumFractionDigits: 2 }
 ));
 
-// ===== intl/plural/en_17x3ue6.ts =====
+// ===== intl/plural/en_1aobjfs.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => pluralRules(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
-));
+export default /* @__PURE__ */ lazy(() => pluralRules("en", {}));
 
-// ===== intl/number/en_1a0wu7q.ts =====
+// ===== intl/number/en_1aobjfs.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
-	"en",
-	{ style: "decimal" }
-));
-
-// ===== intl/plural/en_1c6491l.ts =====
-
-import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
-
-export default /* @__PURE__ */ lazy(() => pluralRules(
-	"en",
-	{ type: "cardinal" }
-));
-
-// ===== intl/number/en_1ur2qpd.ts =====
-
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
-
-export default /* @__PURE__ */ lazy(() => numberFormat(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
-));
+export default /* @__PURE__ */ lazy(() => numberFormat("en", {}));
 
 // ===== _messages.ts =====
 

@@ -2,7 +2,7 @@
 
 // ===== messages/welcome.ts =====
 
-import { type MessageOptions } from '../runtime.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_welcome = (
 	{ name: _v_name }: { name: string },

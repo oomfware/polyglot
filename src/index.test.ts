@@ -14,7 +14,7 @@ describe('defineFunction', () => {
 				return hour < 12 ? 'morning' : 'evening';
 			},
 		});
-		expectTypeOf(daypart.select).returns.toEqualTypeOf<
+		expectTypeOf<ReturnType<typeof daypart.select>>().toEqualTypeOf<
 			'evening' | 'morning' | readonly ('evening' | 'morning')[]
 		>();
 		expectTypeOf<CustomValue<typeof daypart>>().toEqualTypeOf<number>();

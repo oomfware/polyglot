@@ -2,8 +2,8 @@
 
 // ===== messages/price.ts =====
 
-import _i0 from '../intl/number/en_1xkjpa5.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/number/en_1icb3w0.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_price = (
 	{ amount: _v_amount }: { amount: number },
@@ -13,13 +13,13 @@ const _m_price = (
 };
 export { _m_price as "price" };
 
-// ===== intl/number/en_1xkjpa5.ts =====
+// ===== intl/number/en_1icb3w0.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
-	{ minimumFractionDigits: 2, style: "decimal" }
+	{ minimumFractionDigits: 2 }
 ));
 
 // ===== _messages.ts =====

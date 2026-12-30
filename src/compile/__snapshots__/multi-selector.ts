@@ -2,32 +2,27 @@
 
 // ===== messages/cell.ts =====
 
-import _i0 from '../intl/number/en_1ur2qpd.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/number/en_1aobjfs.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_cell = (
 	{ column: _v_column, row: _v_row }: { column: number; row: number },
 	options?: MessageOptions
 ): string => {
-	switch (Math.round(_v_row)) {
-		case 1: {
-			switch (Math.round(_v_column)) {
-				case 1: {
-					return "the origin";
-				}
-			}
-			break;
-		}
+	const _s0 = Math.round(_v_row);
+	const _s1 = Math.round(_v_column);
+	if (_s0 === 1 && _s1 === 1) {
+		return "the origin";
 	}
-	return `row ${_i0.value.format(_v_row)}, column ${_i0.value.format(_v_column)}`;
+	return `row ${_i0.value.format(Math.round(_v_row))}, column ${_i0.value.format(Math.round(_v_column))}`;
 };
 export { _m_cell as "cell" };
 
 // ===== messages/tasks.ts =====
 
-import _i0 from '../intl/plural/en_17x3ue6.ts';
-import _i1 from '../intl/number/en_1ur2qpd.ts';
-import { type MessageOptions } from '../runtime.ts';
+import _i0 from '../intl/plural/en_1aobjfs.ts';
+import _i1 from '../intl/number/en_1aobjfs.ts';
+import type { MessageOptions } from '../runtime.ts';
 
 const _m_tasks = (
 	{ count: _v_count, role: _v_role }: {
@@ -36,42 +31,32 @@ const _m_tasks = (
 	},
 	options?: MessageOptions
 ): string => {
-	switch (String(_v_role).normalize()) {
-		case "admin": {
-			switch (_i0.value.select(_v_count)) {
-				case "one": {
-					return `You have ${_i1.value.format(_v_count)} admin task.`;
-				}
-			}
-			return `You have ${_i1.value.format(_v_count)} admin tasks.`;
-		}
+	const _s0 = String(_v_role).normalize();
+	const _p1 = _i0.value.select(Math.round(_v_count));
+	if (_s0 === "admin" && _p1 === "one") {
+		return `You have ${_i1.value.format(Math.round(_v_count))} admin task.`;
 	}
-	switch (_i0.value.select(_v_count)) {
-		case "one": {
-			return `You have ${_i1.value.format(_v_count)} task.`;
-		}
+	if (_s0 === "admin") {
+		return `You have ${_i1.value.format(Math.round(_v_count))} admin tasks.`;
 	}
-	return `You have ${_i1.value.format(_v_count)} tasks.`;
+	if (_p1 === "one") {
+		return `You have ${_i1.value.format(Math.round(_v_count))} task.`;
+	}
+	return `You have ${_i1.value.format(Math.round(_v_count))} tasks.`;
 };
 export { _m_tasks as "tasks" };
 
-// ===== intl/number/en_1ur2qpd.ts =====
+// ===== intl/number/en_1aobjfs.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
-));
+export default /* @__PURE__ */ lazy(() => numberFormat("en", {}));
 
-// ===== intl/plural/en_17x3ue6.ts =====
+// ===== intl/plural/en_1aobjfs.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => pluralRules(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
-));
+export default /* @__PURE__ */ lazy(() => pluralRules("en", {}));
 
 // ===== _messages.ts =====
 

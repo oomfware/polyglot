@@ -10,21 +10,19 @@ const _m_account_role = (
 ): string => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
-			switch (String(_v_kind).normalize()) {
-				case "admin": {
-					return "Administrateur";
-				}
-				case "invité": {
-					return "Invité";
-				}
+			const _s0 = String(_v_kind).normalize();
+			if (_s0 === "admin") {
+				return "Administrateur";
+			}
+			if (_s0 === "invité") {
+				return "Invité";
 			}
 			return "Membre";
 		}
 	}
-	switch (String(_v_kind).normalize()) {
-		case "admin": {
-			return "Administrator";
-		}
+	const _s0 = String(_v_kind).normalize();
+	if (_s0 === "admin") {
+		return "Administrator";
 	}
 	return "Member";
 };
@@ -46,8 +44,8 @@ export { _m_greeting as "greeting" };
 
 // ===== messages/price.ts =====
 
-import _i0 from '../intl/number/fr_bsx7v9.ts';
-import _i1 from '../intl/number/en_1xkjpa5.ts';
+import _i0 from '../intl/number/fr_vedfxa.ts';
+import _i1 from '../intl/number/en_1icb3w0.ts';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
 const _m_price = (
@@ -65,10 +63,10 @@ export { _m_price as "price" };
 
 // ===== messages/unread.ts =====
 
-import _i0 from '../intl/plural/fr_zr4rmf.ts';
-import _i1 from '../intl/number/fr_h8q5va.ts';
-import _i2 from '../intl/plural/en_17x3ue6.ts';
-import _i3 from '../intl/number/en_1ur2qpd.ts';
+import _i0 from '../intl/plural/fr_uwkorv.ts';
+import _i1 from '../intl/number/fr_uwkorv.ts';
+import _i2 from '../intl/plural/en_1aobjfs.ts';
+import _i3 from '../intl/number/en_1aobjfs.ts';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
 const _m_unread = (
@@ -77,25 +75,22 @@ const _m_unread = (
 ): string => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
-			switch (_i0.value.select(_v_count)) {
-				case "one": {
-					return `Vous avez ${_i1.value.format(_v_count)} nouveau message.`;
-				}
+			const _p0 = _i0.value.select(Math.round(_v_count));
+			if (_p0 === "one") {
+				return `Vous avez ${_i1.value.format(Math.round(_v_count))} nouveau message.`;
 			}
-			return `Vous avez ${_i1.value.format(_v_count)} nouveaux messages.`;
+			return `Vous avez ${_i1.value.format(Math.round(_v_count))} nouveaux messages.`;
 		}
 	}
-	switch (Math.round(_v_count)) {
-		case 0: {
-			return "No new messages.";
-		}
+	const _s0 = Math.round(_v_count);
+	const _p0 = _i2.value.select(_s0);
+	if (_s0 === 0) {
+		return "No new messages.";
 	}
-	switch (_i2.value.select(_v_count)) {
-		case "one": {
-			return `You have ${_i3.value.format(_v_count)} new message.`;
-		}
+	if (_p0 === "one") {
+		return `You have ${_i3.value.format(Math.round(_v_count))} new message.`;
 	}
-	return `You have ${_i3.value.format(_v_count)} new messages.`;
+	return `You have ${_i3.value.format(Math.round(_v_count))} new messages.`;
 };
 export { _m_unread as "unread" };
 
@@ -116,59 +111,47 @@ const _m_welcome = (
 };
 export { _m_welcome as "welcome" };
 
-// ===== intl/number/fr_bsx7v9.ts =====
+// ===== intl/number/fr_vedfxa.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default /* @__PURE__ */ lazy(() => numberFormat(
 	"fr",
-	{ minimumFractionDigits: 2, style: "decimal" }
+	{ minimumFractionDigits: 2 }
 ));
 
-// ===== intl/number/en_1xkjpa5.ts =====
+// ===== intl/number/en_1icb3w0.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
 export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
-	{ minimumFractionDigits: 2, style: "decimal" }
+	{ minimumFractionDigits: 2 }
 ));
 
-// ===== intl/plural/fr_zr4rmf.ts =====
+// ===== intl/plural/fr_uwkorv.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => pluralRules(
-	"fr",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
-));
+export default /* @__PURE__ */ lazy(() => pluralRules("fr", {}));
 
-// ===== intl/number/fr_h8q5va.ts =====
+// ===== intl/number/fr_uwkorv.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
-	"fr",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
-));
+export default /* @__PURE__ */ lazy(() => numberFormat("fr", {}));
 
-// ===== intl/plural/en_17x3ue6.ts =====
+// ===== intl/plural/en_1aobjfs.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => pluralRules(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
-));
+export default /* @__PURE__ */ lazy(() => pluralRules("en", {}));
 
-// ===== intl/number/en_1ur2qpd.ts =====
+// ===== intl/number/en_1aobjfs.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
-	"en",
-	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
-));
+export default /* @__PURE__ */ lazy(() => numberFormat("en", {}));
 
 // ===== _messages.ts =====
 

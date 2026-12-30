@@ -17,3 +17,8 @@ greeting =
   .match $hour
   morning {{Good morning}}
   *       {{Good evening}}
+reminder =
+  .input {$n :integer}
+  .match $n
+  one {{One reminder {$days :relativetime unit=day}}}
+  *   {{Reminders {$days :relativetime unit=day}}}

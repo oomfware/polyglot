@@ -344,6 +344,11 @@ describe('custom functions', () => {
 		expect(m['greeting']({ hour: 20 })).toBe('Good evening');
 	});
 
+	it('passes the branch locale from inside a plural variant', () => {
+		expect(m['reminder']({ days: 1, n: 1 }, { locale: 'en' })).toBe('One reminder in 1 day');
+		expect(m['reminder']({ days: 1, n: 1 }, { locale: 'fr' })).toBe('Un rappel dans 1 jour');
+	});
+
 	it('passes the branch locale', () => {
 		setLocale('fr');
 		expect(m['ago']({ days: -1 })).toBe('Publié il y a 1 jour');
