@@ -5,6 +5,8 @@ import type { OffsetMap, Span } from '../span.ts';
 /** a resource metadata declaration. */
 export interface Metadata {
 	key: string;
+	/** source range of the value, or of the `@key` when the value is empty. */
+	span: Span;
 	/** unescaped value, or empty for a bare keyword. */
 	value: string;
 }

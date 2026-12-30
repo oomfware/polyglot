@@ -311,6 +311,27 @@ describe('rejections', () => {
 		);
 	});
 
+	it('locates an @locale that is empty or invalid', () => {
+		expect(failure(['# note\n@locale\n---\nm = hi\n'])).toMatchInlineSnapshot(`
+			"error: resource is missing its @locale
+			 --> 0.poly:2:1
+			  |
+			2 | @locale
+			  | ^^^^^^^
+			  |
+			  = note: add a locale declaration, e.g. \`@locale en\`, before the \`---\` line"
+		`);
+		expect(failure(['# note\n@locale en_US\n---\nm = hi\n'])).toMatchInlineSnapshot(`
+			"error: invalid @locale "en_US"
+			 --> 0.poly:2:9
+			  |
+			2 | @locale en_US
+			  |         ^^^^^
+			  |
+			  = note: use a BCP 47 language tag, e.g. \`en\` or \`pt-BR\`"
+		`);
+	});
+
 	it('rejects an invalid locale tag', () => {
 		expect(() => build(['@locale en_US\n---\nm = hi\n'])).toThrow('invalid @locale "en_US"');
 		expect(() => compile({ baseLocale: 'not a tag', resources: [] })).toThrow('invalid base locale');

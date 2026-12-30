@@ -1,5 +1,5 @@
 import { CompileError } from '../diagnostic.ts';
-import type { OffsetMap, OffsetRun, Span } from '../span.ts';
+import { mapSpan, type OffsetMap, type OffsetRun, type Span } from '../span.ts';
 
 import type { Comment, Entry, Metadata, Resource, Section } from './data-model.ts';
 
@@ -345,13 +345,22 @@ interface ParsedMetadata {
 
 const parseMetadata = (src: Lines, start: number): ParsedMetadata => {
 	const line = src.lines[start];
-	const body = line.slice(1);
-	const space = body.search(/[ \t]/);
-	if (space === -1) {
-		return { meta: { key: body, value: '' }, next: start + 1 };
+	let end = 1;
+	while (end < line.length && line[end] !== ' ' && line[end] !== '\t') {
+		// an escape can hide whitespace.
+		end += line[end] === '\\' ? 2 : 1;
 	}
-	const parsed = parseValue(src, start, skipWhitespace(line, 1 + space));
-	return { meta: { key: body.slice(0, space), value: parsed.value }, next: parsed.next };
+	const keySpan = columnSpan(src, start, 0, Math.min(end, line.length));
+	const [key, ...rest] = parseId(line.slice(1, end), keySpan);
+	if (rest.length > 0) {
+		throw new ResourceParseError('`.` in a metadata key must be escaped with `\\`', keySpan);
+	}
+	if (end >= line.length) {
+		return { meta: { key, span: keySpan, value: '' }, next: start + 1 };
+	}
+	const { next, offsets, value } = parseValue(src, start, skipWhitespace(line, end));
+	const span = value === '' ? keySpan : mapSpan(offsets, { end: value.length, start: 0 });
+	return { meta: { key, span, value }, next };
 };
 
 // #endregion

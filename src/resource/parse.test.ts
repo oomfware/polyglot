@@ -138,6 +138,15 @@ describe('parseResource', () => {
 		expect(formatId(['a.b cA/', 'd'])).toBe(String.raw`a\.b\ cA\/.d`);
 	});
 
+	it('decodes escapes in a metadata key', () => {
+		const { meta } = parseResource('@lo\\x63ale en\n@a\\ b\n@note x\n  y\n---');
+		expect(meta).toMatchObject([
+			{ key: 'locale', value: 'en' },
+			{ key: 'a b', value: '' },
+			{ key: 'note', value: 'x\ny' },
+		]);
+	});
+
 	describe('escapes', () => {
 		it('processes \\n, \\t, \\xHH and \\uHHHH', () => {
 			const { sections } = parseResource(String.raw`m = a\nb\tc\x41B`);
@@ -175,6 +184,18 @@ describe('parseResource', () => {
 			['an empty segment', 'a..b = x', 'empty identifier segment'],
 		])('rejects %s in an identifier', (_name, source, message) => {
 			expect(() => parseResource(source)).toThrow(message);
+		});
+
+		it.each([
+			['a missing', '@ en\n---', 'empty identifier segment'],
+			['an unescaped symbol in a', '@lo/cale en\n---', '`/` in an identifier must be escaped'],
+			['a dotted', '@a.b en\n---', '`.` in a metadata key must be escaped'],
+		])('rejects %s metadata key', (_name, source, message) => {
+			expect(() => parseResource(source)).toThrow(message);
+		});
+
+		it('rejects an indented line after a bare metadata key', () => {
+			expect(() => parseResource('@flag\n  text\na = b')).toThrow('unexpected indentation');
 		});
 
 		it('rejects an indented item', () => {

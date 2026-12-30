@@ -85,11 +85,16 @@ const localeOf = (file: SourceFile, resource: Resource): string => {
 		throw new CompileError('resource is missing its @locale', {
 			file,
 			notes: ['add a locale declaration, e.g. `@locale en`, before the `---` line'],
+			span: meta?.span,
 		});
 	}
 	const locale = canonicalLocale(meta.value);
 	if (locale === undefined) {
-		throw new CompileError(`invalid @locale ${JSON.stringify(meta.value)}`, { file, notes: [LOCALE_NOTE] });
+		throw new CompileError(`invalid @locale ${JSON.stringify(meta.value)}`, {
+			file,
+			notes: [LOCALE_NOTE],
+			span: meta.span,
+		});
 	}
 	return locale;
 };
