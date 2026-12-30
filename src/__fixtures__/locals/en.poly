@@ -4,22 +4,8 @@ balance =
   .input {$amount :number}
   .local $money = {$amount :number minimumFractionDigits=2}
   {{Balance: {$money} (pending {$money})}}
-pending =
-  .input {$amount :number}
-  .local $money = {$amount :number minimumFractionDigits=2}
-  {{Pending: {$money}}}
-basket =
-  .input {$count :integer}
-  .local $n = {$count :number}
-  .match $count
-  one {{{$n} item, {$n} remaining}}
-  *   {{{$n} items, {$n} remaining}}
 greeting =
   .local $who = {$name}
-  {{Hi {$who}, welcome back {$who}!}}
-welcome =
-  .input {$name :string}
-  .local $who = {$name :string}
   {{Hi {$who}, welcome back {$who}!}}
 likes =
   .local $category = {$count :number}

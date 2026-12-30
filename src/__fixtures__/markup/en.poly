@@ -4,7 +4,6 @@ cta = Click {#link}here{/link} to continue.
 docs =
   .input {$url :string}
   {{Read {#link to=$url @track}{#strong}the docs{/strong}{/link}.}}
-update = See {#link to=$url}what changed{/link}.
 notice = Heads up{#br/}stay tuned.
 tour = Take {#link}the tour{/link}.
 count =

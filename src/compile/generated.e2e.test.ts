@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { SourceFile } from '../diagnostic.ts';
 
@@ -21,36 +21,28 @@ interface Generated {
 	setLocale: (locale: string | (() => string)) => void;
 }
 
-const buildAndImport = async (
-	dir: string,
-	resources: SourceFile[],
-	functions?: string,
-): Promise<Generated> => {
-	const outDir = fileURLToPath(new URL(`../../${dir}/`, import.meta.url));
-	rmSync(outDir, { force: true, recursive: true });
-	for (const file of compile({ baseLocale: 'en', functions, resources }).files) {
-		const target = join(outDir, file.path);
-		mkdirSync(dirname(target), { recursive: true });
-		writeFileSync(target, file.content);
-	}
-	return await import(pathToFileURL(join(outDir, 'index.ts')).href);
-};
+const root = fileURLToPath(new URL('../../', import.meta.url));
 
-const cleanup = (dir: string): void =>
-	rmSync(fileURLToPath(new URL(`../../${dir}/`, import.meta.url)), { force: true, recursive: true });
+const buildAndImport = async (resources: SourceFile[], functions?: string): Promise<Generated> => {
+	// a directory in the package root, so `functions` can be relative to it.
+	const outDir = mkdtempSync(join(root, '.e2e-tmp-'));
+	try {
+		for (const file of compile({ baseLocale: 'en', functions, resources }).files) {
+			const target = join(outDir, file.path);
+			mkdirSync(dirname(target), { recursive: true });
+			writeFileSync(target, file.content);
+		}
+		return await import(pathToFileURL(join(outDir, 'index.ts')).href);
+	} finally {
+		rmSync(outDir, { force: true, recursive: true });
+	}
+};
 
 describe('locale switching', () => {
 	let generated: Generated;
 
 	beforeAll(async () => {
-		generated = await buildAndImport('.e2e-tmp', [
-			fixture('locale-switch/en.poly'),
-			fixture('locale-switch/fr.poly'),
-		]);
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp');
+		generated = await buildAndImport([fixture('locale-switch/en.poly'), fixture('locale-switch/fr.poly')]);
 	});
 
 	it('formats every message shape in the base locale', () => {
@@ -90,15 +82,11 @@ describe('locale resolution', () => {
 	let generated: Generated;
 
 	beforeAll(async () => {
-		generated = await buildAndImport('.e2e-tmp-resolve', [
+		generated = await buildAndImport([
 			{ path: 'en.poly', text: '@locale en\n---\nm = hello\n' },
 			{ path: 'fr.poly', text: '@locale fr\n---\nm = bonjour\n' },
 			{ path: 'zh.poly', text: '@locale zh-Hant\n---\nm = 你好\n' },
 		]);
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-resolve');
 	});
 
 	it('drops trailing subtags until a locale matches', () => {
@@ -129,12 +117,11 @@ describe('locale resolution', () => {
 	});
 
 	it('falls back to a parent locale before the base locale', async () => {
-		const { m, setLocale } = await buildAndImport('.e2e-tmp-fallback', [
+		const { m, setLocale } = await buildAndImport([
 			{ path: 'en.poly', text: '@locale en\n---\na = hello\nb = bye\nc = yes\n' },
 			{ path: 'pt.poly', text: '@locale pt\n---\na = olá\nb = tchau\n' },
 			{ path: 'pt-BR.poly', text: '@locale pt-BR\n---\nb = falou\n' },
 		]);
-		cleanup('.e2e-tmp-fallback');
 		setLocale('pt-BR');
 		expect([m['a'](), m['b'](), m['c']()]).toEqual(['olá', 'falou', 'yes']);
 		setLocale('pt');
@@ -146,7 +133,7 @@ describe('hostile names', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-names', [
+		({ m } = await buildAndImport([
 			{
 				path: 'en.poly',
 				text: [
@@ -163,10 +150,6 @@ describe('hostile names', () => {
 			},
 			{ path: 'fr.poly', text: '@locale fr\n---\nLOCALE = langue\n' },
 		]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-names');
 	});
 
 	it('generates valid modules for reserved words, clashing names, and non-identifier variables', () => {
@@ -186,7 +169,7 @@ describe('number semantics', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-numbers', [
+		({ m } = await buildAndImport([
 			{
 				path: 'en.poly',
 				text: [
@@ -214,10 +197,6 @@ describe('number semantics', () => {
 				].join('\n'),
 			},
 		]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-numbers');
 	});
 
 	it('rounds :integer half up, like the reference implementation', () => {
@@ -253,7 +232,7 @@ describe('standard functions', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-standard', [
+		({ m } = await buildAndImport([
 			{
 				path: 'en.poly',
 				text: [
@@ -282,10 +261,6 @@ describe('standard functions', () => {
 				].join('\n'),
 			},
 		]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-standard');
 	});
 
 	it('formats currencies, with the currency fixed or supplied', () => {
@@ -356,11 +331,7 @@ describe('multiple selectors', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-multi', [fixture('multi-selector/en.poly')]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-multi');
+		({ m } = await buildAndImport([fixture('multi-selector/en.poly')]));
 	});
 
 	it('selects across multiple selectors, most-significant first', () => {
@@ -375,11 +346,7 @@ describe('local bindings', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-locals', [fixture('locals/en.poly')]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-locals');
+		({ m } = await buildAndImport([fixture('locals/en.poly')]));
 	});
 
 	it('formats a local reused within one pattern identically at each use', () => {
@@ -406,15 +373,10 @@ describe('custom functions', () => {
 
 	beforeAll(async () => {
 		({ m, setLocale } = await buildAndImport(
-			'.e2e-tmp-functions',
 			[fixture('functions/en.poly'), fixture('functions/fr.poly')],
 			'../src/__fixtures__/functions/functions.ts',
 		));
 		setLocale('en');
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-functions');
 	});
 
 	it('calls a custom function with literal options', () => {
@@ -462,11 +424,7 @@ describe('default function formatting', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-formats', [fixture('formats/en.poly')]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-formats');
+		({ m } = await buildAndImport([fixture('formats/en.poly')]));
 	});
 
 	// compare against the host's `Intl` output for a fixed instant.
@@ -517,11 +475,7 @@ describe('markup output', () => {
 	let m: Generated['m'];
 
 	beforeAll(async () => {
-		({ m } = await buildAndImport('.e2e-tmp-markup', [fixture('markup/en.poly'), fixture('markup/fr.poly')]));
-	});
-
-	afterAll(() => {
-		cleanup('.e2e-tmp-markup');
+		({ m } = await buildAndImport([fixture('markup/en.poly'), fixture('markup/fr.poly')]));
 	});
 
 	type Tag = (children: string[], options: Record<string, string>) => string;

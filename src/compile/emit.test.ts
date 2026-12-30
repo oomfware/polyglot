@@ -4,12 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { CompileError, formatDiagnostic, type SourceFile } from '../diagnostic.ts';
-import { MessageParseError, parseMessage } from '../message/parse.ts';
+import { MessageParseError } from '../message/parse.ts';
 
 import { compile, type GeneratedFile } from './emit.ts';
 import { UnsupportedError } from './functions.ts';
-import { IntlRegistry } from './intl.ts';
-import { compileMessage, type SourcedMessage } from './message.ts';
 
 const fixture = (path: string): SourceFile => ({
 	path,
@@ -39,27 +37,12 @@ const failure = (resources: string[]): string => {
 	throw new Error('expected compilation to fail');
 };
 
-// standalone messages need an identity offset map.
-const sourced = (source: string): SourcedMessage => ({
-	message: parseMessage(source),
-	origin: {
-		file: { path: 'm.poly', text: source },
-		id: { end: 0, start: 0 },
-		offsets: { end: source.length, length: source.length, runs: [{ derived: 0, source: 0 }] },
-	},
-});
-
 const compileOne = (source: string): string => compileLocales({ en: source });
 
 const compileLocales = (byLocale: Record<string, string>): string =>
-	compileMessage({
-		baseLocale: 'en',
-		functions: undefined,
-		locales: Object.keys(byLocale),
-		messages: new Map(Object.entries(byLocale).map(([locale, source]) => [locale, sourced(source)])),
-		path: ['m'],
-		registry: new IntlRegistry(),
-	}).content;
+	build(Object.entries(byLocale).map(([locale, source]) => `@locale ${locale}\n---\nm = ${source}\n`))[
+		'messages/m.ts'
+	];
 
 const snapPath = (scenario: string): string =>
 	fileURLToPath(new URL(`./__snapshots__/${scenario}.ts`, import.meta.url));
@@ -67,9 +50,13 @@ const snapPath = (scenario: string): string =>
 // concatenating modules creates duplicate declarations and unresolved package imports.
 const header = '// @ts-nocheck\n\n';
 
-const serialize = (files: Record<string, string>): string =>
+// the same for every scenario but the locales, so they have a snapshot of their own.
+const SUPPORT_MODULES = new Set(['index.ts', 'intl/cache.ts', 'messages.ts', 'runtime.ts']);
+
+const serialize = (files: Record<string, string>, include: (path: string) => boolean): string =>
 	header +
 	Object.entries(files)
+		.filter(([path]) => include(path))
 		.map(([path, content]) => `// ===== ${path} =====\n\n${content}`)
 		.join('\n');
 
@@ -94,8 +81,16 @@ const scenarioFunctions: Record<string, string> = {
 
 describe('compile', () => {
 	it.each(Object.entries(scenarios))('matches the %s snapshot', async (scenario, paths) => {
-		await expect(serialize(build(paths.map(fixture), scenarioFunctions[scenario]))).toMatchFileSnapshot(
+		const files = build(paths.map(fixture), scenarioFunctions[scenario]);
+		await expect(serialize(files, (path) => !SUPPORT_MODULES.has(path))).toMatchFileSnapshot(
 			snapPath(scenario),
+		);
+	});
+
+	it('matches the support module snapshot', async () => {
+		const files = build(scenarios['locale-switch'].map(fixture));
+		await expect(serialize(files, (path) => SUPPORT_MODULES.has(path))).toMatchFileSnapshot(
+			snapPath('support-modules'),
 		);
 	});
 });
@@ -322,10 +317,8 @@ describe('rejections', () => {
 	});
 
 	it('rejects re-annotating a custom function value with another function', () => {
-		const resources = sources(['@locale en\n---\nm =\n  .local $a = {$x :fn}\n  {{{$a :string}}}\n']);
-		expect(() => compile({ baseLocale: 'en', functions: './f.ts', resources })).toThrow(
-			'a :fn value cannot be re-annotated with :string',
-		);
+		const resource = '@locale en\n---\nm =\n  .local $a = {$x :fn}\n  {{{$a :string}}}\n';
+		expect(() => build([resource], './f.ts')).toThrow('a :fn value cannot be re-annotated with :string');
 	});
 });
 
@@ -378,31 +371,35 @@ describe('generated paths and names', () => {
 
 describe('expression resolution', () => {
 	it('does not call a custom selector whose keys are all catch-alls', () => {
-		const resources = sources([
-			'@locale en\n---\nm =\n  .input {$a :fn}\n  .input {$b :integer}\n  .match $a $b\n  * 1 {{one}}\n  * * {{many}}\n',
-		]);
-		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
-		expect(file.content).not.toContain('.select(');
+		const file = build(
+			[
+				'@locale en\n---\nm =\n  .input {$a :fn}\n  .input {$b :integer}\n  .match $a $b\n  * 1 {{one}}\n  * * {{many}}\n',
+			],
+			'./f.ts',
+		)['messages/m.ts'];
+		expect(file).not.toContain('.select(');
 	});
 
 	it('merges options when a custom function re-annotates its own value', () => {
-		const resources = sources(['@locale en\n---\nm =\n  .local $a = {$x :fn a=1}\n  {{{$a :fn b=2}}}\n']);
-		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
-		expect(file.content).toContain('_f0.format(_v_x, { a: "1", b: "2" }, _c0)');
+		const file = build(['@locale en\n---\nm =\n  .local $a = {$x :fn a=1}\n  {{{$a :fn b=2}}}\n'], './f.ts')[
+			'messages/m.ts'
+		];
+		expect(file).toContain('_f0.format(_v_x, { a: "1", b: "2" }, _c0)');
 	});
 
 	it('withholds reserved u: options from custom functions', () => {
-		const resources = sources(['@locale en\n---\nm = {$x :fn u:dir=rtl a=1}\n']);
-		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
-		expect(file.content).toContain('_f0.format(_v_x, { a: "1" }, _c0)');
+		const file = build(['@locale en\n---\nm = {$x :fn u:dir=rtl a=1}\n'], './f.ts')['messages/m.ts'];
+		expect(file).toContain('_f0.format(_v_x, { a: "1" }, _c0)');
 	});
 
 	it('passes the operand of a declaration as an option, with its rounding and offset', () => {
-		const resources = sources([
-			'@locale en\n---\nm =\n  .input {$n :integer}\n  .local $rest = {$n :offset subtract=1}\n  {{{$x :fn of=$rest}}}\n',
-		]);
-		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
-		expect(file.content).toContain('{ of: (Math.round(_v_n) - 1) }');
+		const file = build(
+			[
+				'@locale en\n---\nm =\n  .input {$n :integer}\n  .local $rest = {$n :offset subtract=1}\n  {{{$x :fn of=$rest}}}\n',
+			],
+			'./f.ts',
+		)['messages/m.ts'];
+		expect(file).toContain('{ of: (Math.round(_v_n) - 1) }');
 	});
 
 	it('types an input by every annotation applied to it', () => {
