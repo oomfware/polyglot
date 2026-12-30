@@ -1,34 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Mf2 } from '../message/parse.ts';
-
 import {
 	checkOptions,
 	familyOf,
-	resolveFormatter,
+	formatterOptions,
+	type InputOperand,
+	type Operand,
+	type ResolvedFunction,
 	resolveOffset,
 	type ResolvedOptions,
 	resolvePluralSelector,
 	UnsupportedError,
 } from './functions.ts';
 
-const fn = (name: string, options?: Record<string, string>): Mf2.FunctionRef => ({
+const fn = (name: string, options: Record<string, string> = {}): ResolvedFunction => ({
 	type: 'function',
 	name,
-	options:
-		options &&
-		Object.fromEntries(
-			Object.entries(options).map(([key, value]): [string, Mf2.Literal] => [key, { type: 'literal', value }]),
-		),
+	options: Object.fromEntries(
+		Object.entries(options).map(([key, value]): [string, Operand] => [key, { type: 'literal', value }]),
+	),
 });
 
-const formatterOptions = (name: string, options?: Record<string, string>): ResolvedOptions => {
-	const resolved = resolveFormatter(fn(name, options));
-	if (resolved === 'string') {
-		throw new Error('expected a formatter, got plain stringification');
-	}
-	return resolved.options;
-};
+const optionsOf = (name: string, options?: Record<string, string>): ResolvedOptions =>
+	formatterOptions(fn(name, options));
 
 describe('familyOf', () => {
 	it('maps the date/time functions to the datetime family', () => {
@@ -69,37 +63,34 @@ describe('checkOptions', () => {
 	});
 });
 
-describe('resolveFormatter', () => {
-	it('resolves :string to plain stringification', () => {
-		expect(resolveFormatter(fn('string'))).toBe('string');
-	});
-
+describe('formatterOptions', () => {
 	describe(':number', () => {
 		it('has no options by default', () => {
-			expect(formatterOptions('number')).toEqual({});
+			expect(optionsOf('number')).toEqual({});
 		});
 
 		it('parses every digit option to a number', () => {
-			expect(formatterOptions('number', { minimumFractionDigits: '2' })).toEqual({
+			expect(optionsOf('number', { minimumFractionDigits: '2' })).toEqual({
 				minimumFractionDigits: 2,
 			});
-			expect(formatterOptions('number', { maximumFractionDigits: '0' })).toEqual({
+			expect(optionsOf('number', { maximumFractionDigits: '0' })).toEqual({
 				maximumFractionDigits: 0,
 			});
-			expect(
-				formatterOptions('number', { maximumSignificantDigits: '3', minimumSignificantDigits: '2' }),
-			).toEqual({ maximumSignificantDigits: 3, minimumSignificantDigits: 2 });
-			expect(formatterOptions('number', { minimumIntegerDigits: '4' })).toEqual({
+			expect(optionsOf('number', { maximumSignificantDigits: '3', minimumSignificantDigits: '2' })).toEqual({
+				maximumSignificantDigits: 3,
+				minimumSignificantDigits: 2,
+			});
+			expect(optionsOf('number', { minimumIntegerDigits: '4' })).toEqual({
 				minimumIntegerDigits: 4,
 			});
-			expect(formatterOptions('number', { roundingIncrement: '5' })).toEqual({
+			expect(optionsOf('number', { roundingIncrement: '5' })).toEqual({
 				roundingIncrement: 5,
 			});
 		});
 
 		it('keeps the string-valued options as strings', () => {
 			expect(
-				formatterOptions('number', {
+				optionsOf('number', {
 					roundingMode: 'halfUp',
 					roundingPriority: 'morePrecision',
 					signDisplay: 'always',
@@ -114,27 +105,27 @@ describe('resolveFormatter', () => {
 		});
 
 		it('collapses useGrouping=never to false but passes other values through', () => {
-			expect(formatterOptions('number', { useGrouping: 'never' })).toEqual({
+			expect(optionsOf('number', { useGrouping: 'never' })).toEqual({
 				useGrouping: false,
 			});
-			expect(formatterOptions('number', { useGrouping: 'always' })).toEqual({
+			expect(optionsOf('number', { useGrouping: 'always' })).toEqual({
 				useGrouping: 'always',
 			});
 		});
 
 		it('drops select from the formatter options', () => {
-			expect(formatterOptions('number', { select: 'ordinal' })).toEqual({});
+			expect(optionsOf('number', { select: 'ordinal' })).toEqual({});
 		});
 
 		it('rejects a non-integer digit option', () => {
-			expect(() => formatterOptions('number', { minimumFractionDigits: '-1' })).toThrow(UnsupportedError);
-			expect(() => formatterOptions('number', { minimumFractionDigits: '1.5' })).toThrow(UnsupportedError);
-			expect(() => formatterOptions('number', { minimumFractionDigits: 'abc' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('number', { minimumFractionDigits: '-1' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('number', { minimumFractionDigits: '1.5' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('number', { minimumFractionDigits: 'abc' })).toThrow(UnsupportedError);
 		});
 
 		it('rejects a non-literal option value', () => {
 			expect(() =>
-				resolveFormatter({
+				formatterOptions({
 					type: 'function',
 					name: 'number',
 					options: { minimumFractionDigits: { type: 'variable', name: 'x' } },
@@ -145,12 +136,12 @@ describe('resolveFormatter', () => {
 
 	describe(':integer', () => {
 		it('has no options by default', () => {
-			expect(formatterOptions('integer')).toEqual({});
+			expect(optionsOf('integer')).toEqual({});
 		});
 
 		it('honours the integer-specific options', () => {
 			expect(
-				formatterOptions('integer', {
+				optionsOf('integer', {
 					maximumSignificantDigits: '3',
 					minimumIntegerDigits: '2',
 					signDisplay: 'always',
@@ -159,14 +150,14 @@ describe('resolveFormatter', () => {
 		});
 
 		it('collapses useGrouping=never to false', () => {
-			expect(formatterOptions('integer', { useGrouping: 'never' })).toEqual({
+			expect(optionsOf('integer', { useGrouping: 'never' })).toEqual({
 				useGrouping: false,
 			});
 		});
 
 		it('ignores inherited options that do not apply to integers', () => {
 			expect(
-				formatterOptions('integer', {
+				optionsOf('integer', {
 					maximumFractionDigits: '2',
 					minimumFractionDigits: '2',
 					roundingMode: 'halfUp',
@@ -175,64 +166,64 @@ describe('resolveFormatter', () => {
 		});
 
 		it('drops select from the formatter options', () => {
-			expect(formatterOptions('integer', { select: 'ordinal' })).toEqual({});
+			expect(optionsOf('integer', { select: 'ordinal' })).toEqual({});
 		});
 	});
 
 	describe(':currency', () => {
 		it('sets both fraction digit limits from fractionDigits', () => {
-			expect(formatterOptions('currency', { currency: 'EUR', fractionDigits: '0' })).toEqual({
+			expect(optionsOf('currency', { currency: 'EUR', fractionDigits: '0' })).toEqual({
 				currency: 'EUR',
 				maximumFractionDigits: 0,
 				minimumFractionDigits: 0,
 				style: 'currency',
 			});
-			expect(formatterOptions('currency', { currency: 'EUR', fractionDigits: 'auto' })).toEqual({
+			expect(optionsOf('currency', { currency: 'EUR', fractionDigits: 'auto' })).toEqual({
 				currency: 'EUR',
 				style: 'currency',
 			});
 		});
 
 		it('requires a currency', () => {
-			expect(() => formatterOptions('currency')).toThrow(':currency requires the option currency');
+			expect(() => optionsOf('currency')).toThrow(':currency requires the option currency');
 		});
 
 		it('keeps a variable currency', () => {
-			const currency: Mf2.VariableRef = { type: 'variable', name: 'c' };
-			expect(resolveFormatter({ type: 'function', name: 'currency', options: { currency } })).toEqual({
-				family: 'number',
-				options: { currency, style: 'currency' },
+			const currency: InputOperand = { type: 'variable', name: 'c' };
+			expect(formatterOptions({ type: 'function', name: 'currency', options: { currency } })).toEqual({
+				currency,
+				style: 'currency',
 			});
 		});
 	});
 
 	describe(':unit', () => {
 		it('requires a unit', () => {
-			expect(() => formatterOptions('unit')).toThrow(':unit requires the option unit');
+			expect(() => optionsOf('unit')).toThrow(':unit requires the option unit');
 		});
 	});
 
 	describe(':date', () => {
 		it('defaults to a numeric year-month-day', () => {
-			expect(formatterOptions('date')).toEqual({ day: 'numeric', month: 'short', year: 'numeric' });
+			expect(optionsOf('date')).toEqual({ day: 'numeric', month: 'short', year: 'numeric' });
 		});
 
 		it('resolves each fields value', () => {
-			expect(formatterOptions('date', { fields: 'weekday' })).toEqual({ weekday: 'short' });
-			expect(formatterOptions('date', { fields: 'day-weekday' })).toEqual({
+			expect(optionsOf('date', { fields: 'weekday' })).toEqual({ weekday: 'short' });
+			expect(optionsOf('date', { fields: 'day-weekday' })).toEqual({
 				day: 'numeric',
 				weekday: 'short',
 			});
-			expect(formatterOptions('date', { fields: 'month-day' })).toEqual({
+			expect(optionsOf('date', { fields: 'month-day' })).toEqual({
 				day: 'numeric',
 				month: 'short',
 			});
-			expect(formatterOptions('date', { fields: 'month-day-weekday' })).toEqual({
+			expect(optionsOf('date', { fields: 'month-day-weekday' })).toEqual({
 				day: 'numeric',
 				month: 'short',
 				weekday: 'short',
 			});
-			expect(formatterOptions('date', { fields: 'year-month-day-weekday' })).toEqual({
+			expect(optionsOf('date', { fields: 'year-month-day-weekday' })).toEqual({
 				day: 'numeric',
 				month: 'short',
 				weekday: 'short',
@@ -241,7 +232,7 @@ describe('resolveFormatter', () => {
 		});
 
 		it('widens month and weekday for a long length', () => {
-			expect(formatterOptions('date', { fields: 'year-month-day-weekday', length: 'long' })).toEqual({
+			expect(optionsOf('date', { fields: 'year-month-day-weekday', length: 'long' })).toEqual({
 				day: 'numeric',
 				month: 'long',
 				weekday: 'long',
@@ -250,14 +241,14 @@ describe('resolveFormatter', () => {
 		});
 
 		it('narrows month to numeric for a short length', () => {
-			expect(formatterOptions('date', { fields: 'month-day', length: 'short' })).toEqual({
+			expect(optionsOf('date', { fields: 'month-day', length: 'short' })).toEqual({
 				day: 'numeric',
 				month: 'numeric',
 			});
 		});
 
 		it('keeps month short for a medium length', () => {
-			expect(formatterOptions('date', { fields: 'month-day-weekday', length: 'medium' })).toEqual({
+			expect(optionsOf('date', { fields: 'month-day-weekday', length: 'medium' })).toEqual({
 				day: 'numeric',
 				month: 'short',
 				weekday: 'short',
@@ -265,7 +256,7 @@ describe('resolveFormatter', () => {
 		});
 
 		it('carries a calendar option through', () => {
-			expect(formatterOptions('date', { calendar: 'buddhist' })).toEqual({
+			expect(optionsOf('date', { calendar: 'buddhist' })).toEqual({
 				calendar: 'buddhist',
 				day: 'numeric',
 				month: 'short',
@@ -274,7 +265,7 @@ describe('resolveFormatter', () => {
 		});
 
 		it('ignores hour12 for a date', () => {
-			expect(formatterOptions('date', { hour12: 'true' })).toEqual({
+			expect(optionsOf('date', { hour12: 'true' })).toEqual({
 				day: 'numeric',
 				month: 'short',
 				year: 'numeric',
@@ -282,23 +273,23 @@ describe('resolveFormatter', () => {
 		});
 
 		it('rejects an invalid fields or length', () => {
-			expect(() => formatterOptions('date', { fields: 'bogus' })).toThrow(UnsupportedError);
-			expect(() => formatterOptions('date', { length: 'bogus' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('date', { fields: 'bogus' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('date', { length: 'bogus' })).toThrow(UnsupportedError);
 		});
 	});
 
 	describe(':time', () => {
 		it('defaults to a numeric hour and minute', () => {
-			expect(formatterOptions('time')).toEqual({ hour: 'numeric', minute: 'numeric' });
+			expect(optionsOf('time')).toEqual({ hour: 'numeric', minute: 'numeric' });
 		});
 
 		it('resolves each precision value', () => {
-			expect(formatterOptions('time', { precision: 'hour' })).toEqual({ hour: 'numeric' });
-			expect(formatterOptions('time', { precision: 'minute' })).toEqual({
+			expect(optionsOf('time', { precision: 'hour' })).toEqual({ hour: 'numeric' });
+			expect(optionsOf('time', { precision: 'minute' })).toEqual({
 				hour: 'numeric',
 				minute: 'numeric',
 			});
-			expect(formatterOptions('time', { precision: 'second' })).toEqual({
+			expect(optionsOf('time', { precision: 'second' })).toEqual({
 				hour: 'numeric',
 				minute: 'numeric',
 				second: 'numeric',
@@ -306,12 +297,12 @@ describe('resolveFormatter', () => {
 		});
 
 		it('honours hour12', () => {
-			expect(formatterOptions('time', { hour12: 'true' })).toEqual({
+			expect(optionsOf('time', { hour12: 'true' })).toEqual({
 				hour: 'numeric',
 				hour12: true,
 				minute: 'numeric',
 			});
-			expect(formatterOptions('time', { hour12: 'false' })).toEqual({
+			expect(optionsOf('time', { hour12: 'false' })).toEqual({
 				hour: 'numeric',
 				hour12: false,
 				minute: 'numeric',
@@ -319,12 +310,12 @@ describe('resolveFormatter', () => {
 		});
 
 		it('resolves timeZoneStyle to timeZoneName', () => {
-			expect(formatterOptions('time', { timeZoneStyle: 'long' })).toEqual({
+			expect(optionsOf('time', { timeZoneStyle: 'long' })).toEqual({
 				hour: 'numeric',
 				minute: 'numeric',
 				timeZoneName: 'long',
 			});
-			expect(formatterOptions('time', { timeZoneStyle: 'short' })).toEqual({
+			expect(optionsOf('time', { timeZoneStyle: 'short' })).toEqual({
 				hour: 'numeric',
 				minute: 'numeric',
 				timeZoneName: 'short',
@@ -332,23 +323,23 @@ describe('resolveFormatter', () => {
 		});
 
 		it('carries a fixed timeZone through but rejects timeZone=input', () => {
-			expect(formatterOptions('time', { timeZone: 'UTC' })).toEqual({
+			expect(optionsOf('time', { timeZone: 'UTC' })).toEqual({
 				hour: 'numeric',
 				minute: 'numeric',
 				timeZone: 'UTC',
 			});
-			expect(() => formatterOptions('time', { timeZone: 'input' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('time', { timeZone: 'input' })).toThrow(UnsupportedError);
 		});
 
 		it('rejects an invalid precision or timeZoneStyle', () => {
-			expect(() => formatterOptions('time', { precision: 'bogus' })).toThrow(UnsupportedError);
-			expect(() => formatterOptions('time', { timeZoneStyle: 'bogus' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('time', { precision: 'bogus' })).toThrow(UnsupportedError);
+			expect(() => optionsOf('time', { timeZoneStyle: 'bogus' })).toThrow(UnsupportedError);
 		});
 	});
 
 	describe(':datetime', () => {
 		it('defaults to year-month-day plus hour and minute', () => {
-			expect(formatterOptions('datetime')).toEqual({
+			expect(optionsOf('datetime')).toEqual({
 				day: 'numeric',
 				hour: 'numeric',
 				minute: 'numeric',
@@ -358,7 +349,7 @@ describe('resolveFormatter', () => {
 		});
 
 		it('reads the date part from dateFields and dateLength', () => {
-			expect(formatterOptions('datetime', { dateFields: 'weekday', dateLength: 'long' })).toEqual({
+			expect(optionsOf('datetime', { dateFields: 'weekday', dateLength: 'long' })).toEqual({
 				hour: 'numeric',
 				minute: 'numeric',
 				weekday: 'long',
@@ -366,7 +357,7 @@ describe('resolveFormatter', () => {
 		});
 
 		it('reads the time part from timePrecision', () => {
-			expect(formatterOptions('datetime', { timePrecision: 'second' })).toEqual({
+			expect(optionsOf('datetime', { timePrecision: 'second' })).toEqual({
 				day: 'numeric',
 				hour: 'numeric',
 				minute: 'numeric',
@@ -377,7 +368,7 @@ describe('resolveFormatter', () => {
 		});
 
 		it('honours hour12 for a datetime', () => {
-			expect(formatterOptions('datetime', { hour12: 'false' })).toEqual({
+			expect(optionsOf('datetime', { hour12: 'false' })).toEqual({
 				day: 'numeric',
 				hour: 'numeric',
 				hour12: false,

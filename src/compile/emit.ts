@@ -261,9 +261,8 @@ export const compile = (options: CompileOptions): CompileResult => {
 		});
 	}
 
-	const groups = [...group(parsed).entries()]
-		.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-		.map(([, value]) => value);
+	const messagesByKey = group(parsed);
+	const groups = [...messagesByKey.keys()].toSorted().map((key) => messagesByKey.get(key)!);
 	checkFileCollisions(groups);
 	for (const current of groups) {
 		if (!current.byLocale.has(baseLocale)) {

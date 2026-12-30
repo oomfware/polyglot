@@ -10,7 +10,7 @@ export type IntlKind = 'datetime' | 'number' | 'plural';
 export interface IntlInstance {
 	kind: IntlKind;
 	locale: string;
-	/** options, with variables replaced by the parameter that supplies them. */
+	/** options in sorted order, with variables replaced by the parameter that supplies them. */
 	options: ResolvedOptions;
 	/** options supplied by the caller, in parameter order. */
 	params: string[];
@@ -23,31 +23,6 @@ const CONSTRUCTOR = {
 	number: 'NumberFormat',
 	plural: 'PluralRules',
 } as const;
-
-const sortKeys = (_key: string, value: unknown) => {
-	if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-		return value;
-	}
-
-	return Object.fromEntries(
-		// oxlint-disable-next-line unicorn/no-array-sort
-		Object.entries(value).sort(([a], [b]) => {
-			if (a < b) {
-				return -1;
-			}
-			if (a > b) {
-				return 1;
-			}
-
-			return 0;
-		}),
-	);
-};
-
-// use one stable representation for deduplication and filenames.
-const canonicalJson = (options: ResolvedOptions): string => {
-	return JSON.stringify(options, sortKeys);
-};
 
 const hash = (text: string): string => {
 	let h = 9;
@@ -76,15 +51,19 @@ export class IntlRegistry {
 	 * @throws UnsupportedError when `Intl` rejects the options
 	 */
 	intern(kind: IntlKind, locale: string, options: ResolvedOptions, node: Spanned | undefined): IntlInstance {
-		const params = Object.keys(options)
-			.filter((name) => typeof options[name] === 'object')
-			.toSorted();
-		// callers pass variables as arguments, so their names don't distinguish instances.
-		const parameterized: ResolvedOptions = { ...options };
-		for (const name of params) {
-			parameterized[name] = { type: 'variable', name };
+		const params: string[] = [];
+		const parameterized: ResolvedOptions = {};
+		// sort options so equal ones share an instance and filename in any order.
+		for (const name of Object.keys(options).toSorted()) {
+			if (typeof options[name] === 'object') {
+				// callers pass variables as arguments, so their names don't distinguish instances.
+				params.push(name);
+				parameterized[name] = { type: 'variable', name };
+			} else {
+				parameterized[name] = options[name];
+			}
 		}
-		const serialized = canonicalJson(parameterized);
+		const serialized = JSON.stringify(parameterized);
 		const key = `${kind}|${locale}|${serialized}`;
 		const existing = this.#instances.get(key);
 		if (existing !== undefined) {
@@ -114,26 +93,11 @@ export class IntlRegistry {
 	}
 }
 
-/**
- * emit an options object literal.
- *
- * @param options resolved options
- * @returns a JavaScript object literal
- */
-export const optionsLiteral = (options: ResolvedOptions): string => {
-	const keys = Object.keys(options).toSorted();
-	if (keys.length === 0) {
-		return '{}';
-	}
-	const entries = keys.map((key) => {
-		const name = propertyKey(key);
-		const value = options[key];
-		if (typeof value === 'object') {
-			return name;
-		}
-		return `${name}: ${typeof value === 'string' ? JSON.stringify(value) : String(value)}`;
-	});
-	return `{ ${entries.join(', ')} }`;
+const optionsLiteral = (options: ResolvedOptions): string => {
+	const entries = Object.entries(options).map(([key, value]) =>
+		typeof value === 'object' ? propertyKey(key) : `${propertyKey(key)}: ${JSON.stringify(value)}`,
+	);
+	return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
 };
 
 /** module exporting the helpers that formatter modules share. */

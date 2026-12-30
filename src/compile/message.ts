@@ -5,21 +5,25 @@ import { type Mf2, spanOf } from '../message/parse.ts';
 import { mapSpan, type OffsetMap, type Span } from '../span.ts';
 
 import {
+	type Family,
 	familyOf,
+	formatterOptions,
+	type Operand,
+	type ResolvedFunction,
 	type ResolvedOptions,
-	resolveFormatter,
-	resolvePluralSelector,
 	UnsupportedError,
 } from './functions.ts';
 import { bindingName, dottedKey, localName, propertyKey, quote, rootPrefix } from './identifier.ts';
 import type { IntlInstance, IntlKind, IntlRegistry } from './intl.ts';
 import {
+	type AnnotatedValue,
+	type Cell,
 	type LoweredMessage,
 	lowerMessage,
-	type LowerWarning,
-	type Operand,
+	type MessageWarning,
 	type PatternNode,
 	type Row,
+	type Selector,
 	type TagNode,
 	type Value,
 } from './lower.ts';
@@ -31,8 +35,7 @@ class ModuleImports {
 	readonly #functions: string | undefined;
 	readonly #contexts = new Map<string, string>();
 	readonly #functionNames = new Map<string, string>();
-	readonly #names = new Map<string, string>();
-	readonly #lines: string[] = [];
+	readonly #intlNames = new Map<string, string>();
 	readonly #types = new Set<string>();
 	usesLocale = false;
 
@@ -80,20 +83,21 @@ class ModuleImports {
 	}
 
 	useIntl(instance: IntlInstance): string {
-		const existing = this.#names.get(instance.path);
-		if (existing !== undefined) {
-			return existing;
+		let name = this.#intlNames.get(instance.path);
+		if (name === undefined) {
+			name = `_i${this.#intlNames.size}`;
+			this.#intlNames.set(instance.path, name);
 		}
-		const name = `_i${this.#names.size}`;
-		this.#names.set(instance.path, name);
-		this.#lines.push(`import ${name} from ${quote(this.#prefix + instance.path)};`);
 		return name;
 	}
 
 	render(): string {
 		const types = [...this.#types, ...(this.#contexts.size > 0 ? ['FunctionContext'] : [])].toSorted();
 		const clause = this.usesLocale ? '{ getLocale, type MessageOptions }' : 'type { MessageOptions }';
-		const lines = [`import ${clause} from ${quote(`${this.#prefix}runtime.ts`)};`, ...this.#lines];
+		const lines = [
+			`import ${clause} from ${quote(`${this.#prefix}runtime.ts`)};`,
+			...Array.from(this.#intlNames, ([path, name]) => `import ${name} from ${quote(this.#prefix + path)};`),
+		];
 		if (types.length > 0) {
 			lines.push(`import type { ${types.join(', ')} } from '@oomfware/polyglot';`);
 		}
@@ -131,7 +135,7 @@ interface Context {
 
 const inputBinding = (name: string): string => bindingName('_v_', name);
 
-const printArg = (arg: Operand | undefined, family: 'datetime' | 'number' | 'string'): string => {
+const printArg = (arg: Operand | undefined, family: Family | 'string'): string => {
 	if (arg === undefined) {
 		return 'undefined';
 	}
@@ -147,9 +151,7 @@ const printArg = (arg: Operand | undefined, family: 'datetime' | 'number' | 'str
 			return `new Date(${JSON.stringify(arg.value)})`;
 		}
 		case 'number': {
-			return /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(arg.value)
-				? arg.value
-				: `Number(${JSON.stringify(arg.value)})`;
+			return arg.value;
 		}
 		case 'string': {
 			return JSON.stringify(arg.value);
@@ -157,21 +159,27 @@ const printArg = (arg: Operand | undefined, family: 'datetime' | 'number' | 'str
 	}
 };
 
+const printOptions = (options: Iterable<[name: string, arg: Operand]>): string => {
+	const entries = Array.from(options, ([name, arg]) => `${propertyKey(name)}: ${printArg(arg, 'string')}`);
+	return `{ ${entries.join(', ')} }`;
+};
+
 const printCall = (
 	method: 'format' | 'select',
-	{ arg, fn }: Value & { fn: Mf2.FunctionRef },
+	{ arg, fn }: AnnotatedValue,
 	{ imports, locale }: Context,
 ): string => {
-	const options = Object.entries(fn.options ?? {}).map(
-		([name, option]) => `${propertyKey(name)}: ${printArg(option, 'string')}`,
-	);
-	const callee = `${imports.useFunction(fn)}.${method}`;
-	return `${callee}(${printArg(arg, 'string')}, { ${options.join(', ')} }, ${imports.useContext(locale)})`;
+	const args = [
+		printArg(arg, 'string'),
+		printOptions(Object.entries(fn.options)),
+		imports.useContext(locale),
+	];
+	return `${imports.useFunction(fn)}.${method}(${args.join(', ')})`;
 };
 
 const printIntl = (
 	kind: IntlKind,
-	{ fn, options }: { fn: Mf2.FunctionRef; options: ResolvedOptions },
+	{ fn, options }: { fn: ResolvedFunction; options: ResolvedOptions },
 	{ imports, locale, registry }: Context,
 ): string => {
 	const instance = registry.intern(kind, locale, options, fn);
@@ -186,21 +194,24 @@ const printIntl = (
 	return `${name}(${args.join(', ')})`;
 };
 
-const printValue = (value: Value, ctx: Context): string => {
-	const { arg, fn } = value;
+const printValue = ({ arg, fn }: Value, ctx: Context): string => {
 	if (fn === undefined) {
 		return printArg(arg, 'string');
 	}
-	if (familyOf(fn.name) === 'custom') {
-		return printCall('format', { ...value, fn }, ctx);
+	const family = familyOf(fn.name);
+	switch (family) {
+		case 'custom': {
+			return printCall('format', { arg, fn }, ctx);
+		}
+		case 'datetime':
+		case 'number': {
+			const formatter = printIntl(family, { fn, options: formatterOptions(fn) }, ctx);
+			return `${formatter}.format(${printArg(arg, family)})`;
+		}
+		case 'string': {
+			return printArg(arg, 'string');
+		}
 	}
-	const resolved = resolveFormatter(fn);
-	if (resolved === 'string') {
-		return printArg(arg, 'string');
-	}
-	const { family, options } = resolved;
-	const formatter = printIntl(family, { fn, options }, ctx);
-	return `${formatter}.format(${printArg(arg, family)})`;
 };
 
 // #endregion
@@ -248,8 +259,7 @@ const printItems = (nodes: PatternNode[], ctx: Context): string[] => {
 const printTag = ({ children, options, part }: TagNode, ctx: Context): string => {
 	const key = propertyKey(part.name);
 	const callee = key === part.name ? `_t.${key}` : `_t[${key}]`;
-	const entries = options.map(([name, arg]) => `${propertyKey(name)}: ${printArg(arg, 'string')}`);
-	return `${callee}([${printItems(children, ctx).join(', ')}], { ${entries.join(', ')} })`;
+	return `${callee}([${printItems(children, ctx).join(', ')}], ${printOptions(options)})`;
 };
 
 const printReturn = (nodes: PatternNode[], ctx: Context): string =>
@@ -269,44 +279,54 @@ const SUBJECTS = { candidate: '_k', category: '_p', exact: '_s' };
 const when = (tests: string[], code: string): string =>
 	tests.length === 0 ? code : `if (${tests.join(' && ')}) { ${code} }`;
 
-const printBody = ({ rows, selectors }: LoweredMessage, ctx: Context): string => {
-	const setup: string[] = [];
-	for (const [level, selector] of selectors.entries()) {
-		const types = new Set(rows.map(({ cells }) => cells[level]?.type));
-		if (types.has('candidate')) {
+// compute what the conditions on a selector compare with, skipping whatever no key needs.
+const printSubjects = (
+	selector: Selector,
+	{ level, types }: { level: number; types: Set<Cell['type'] | undefined> },
+	ctx: Context,
+): string[] => {
+	const { value } = selector;
+	switch (selector.type) {
+		case 'custom': {
 			// a selector returns one key or a list of them. `as const` keeps literal key types, so comparing
 			// them with a key the selector never returns is a type error.
-			setup.push(`const _s${level} = ([${printCall('select', selector, ctx)}] as const).flat();`);
-			continue;
+			return types.has('candidate')
+				? [`const _s${level} = ([${printCall('select', value, ctx)}] as const).flat();`]
+				: [];
 		}
-		if (familyOf(selector.fn.name) === 'string') {
+		case 'number': {
+			const { options, scale } = selector.plural;
+			const operand = printArg(value.arg, 'number');
+			const scaled = scale === 1 ? operand : `${operand} * ${scale}`;
+			const setup: string[] = [];
 			if (types.has('exact')) {
-				setup.push(`const _s${level} = String(${printArg(selector.arg, 'string')}).normalize();`);
+				setup.push(`const _s${level} = ${scaled};`);
 			}
-			continue;
+			if (types.has('category')) {
+				const rules = printIntl('plural', { fn: value.fn, options }, ctx);
+				setup.push(`const _p${level} = ${rules}.select(${types.has('exact') ? `_s${level}` : scaled});`);
+			}
+			return setup;
 		}
-		if (!types.has('category') && !types.has('exact')) {
-			continue;
-		}
-		const { options, scale } = resolvePluralSelector(selector.fn);
-		const operand = printArg(selector.arg, 'number');
-		const scaled = scale === 1 ? operand : `${operand} * ${scale}`;
-		if (types.has('exact')) {
-			setup.push(`const _s${level} = ${scaled};`);
-		}
-		if (types.has('category')) {
-			const rules = printIntl('plural', { fn: selector.fn, options }, ctx);
-			const subject = types.has('exact') ? `_s${level}` : scaled;
-			setup.push(`const _p${level} = ${rules}.select(${subject});`);
+		case 'string': {
+			return types.has('exact')
+				? [`const _s${level} = String(${printArg(value.arg, 'string')}).normalize();`]
+				: [];
 		}
 	}
+};
+
+const printBody = ({ rows, selectors }: LoweredMessage, ctx: Context): string => {
+	const setup = selectors.flatMap((selector, level) =>
+		printSubjects(selector, { level, types: new Set(rows.map(({ cells }) => cells[level]?.type)) }, ctx),
+	);
 
 	const testAt = ({ cells }: Row, level: number): string[] => {
 		const cell = cells[level];
 		if (cell === undefined) {
 			return [];
 		}
-		const numeric = cell.type === 'exact' && familyOf(selectors[level].fn.name) === 'number';
+		const numeric = cell.type === 'exact' && selectors[level].type === 'number';
 		return [`${SUBJECTS[cell.type]}${level} === ${numeric ? cell.key : JSON.stringify(cell.key)}`];
 	};
 	const printRows = (group: Row[], from: number): string => {
@@ -399,7 +419,7 @@ const inputTypes = ({ inputs, stringKeys }: LoweredMessage, imports: ModuleImpor
 
 // options missing from some uses of an element are optional.
 const requiredOptions = (nodes: TagNode[]): Set<string> => {
-	const names = nodes.map(({ options }) => new Set(options.map(([name]) => name)));
+	const names = nodes.map(({ options }) => new Set(options.keys()));
 	return names.reduce((common, own) => common.intersection(own));
 };
 
@@ -411,7 +431,7 @@ const tagTypes = (
 	const entries = Array.from(tags, ([tag, nodes]) => {
 		const required = requiredOptions(nodes);
 		const options = new Map<string, Set<string>>();
-		for (const [name, arg] of nodes.flatMap((node) => node.options)) {
+		for (const [name, arg] of nodes.flatMap((node) => [...node.options])) {
 			const types = options.get(name) ?? new Set<string>();
 			options.set(name, types.add(arg.type === 'variable' ? inputs.get(arg.name)! : 'string'));
 		}
@@ -435,7 +455,7 @@ const checkAgainstBase = (
 		base,
 		baseLocale,
 		warn,
-	}: { base: LoweredMessage; baseLocale: string; warn: (warning: LowerWarning) => void },
+	}: { base: LoweredMessage; baseLocale: string; warn: (warning: MessageWarning) => void },
 ): void => {
 	for (const [name, [{ ref }]] of message.inputs) {
 		if (!base.inputs.has(name)) {
@@ -454,18 +474,17 @@ const checkAgainstBase = (
 				nodes[0].part,
 			);
 		}
-		const allowed = new Set(known.flatMap(({ options }) => options.map(([option]) => option)));
+		const allowed = new Set(known.flatMap(({ options }) => [...options.keys()]));
 		const required = requiredOptions(known);
 		for (const { options, part } of nodes) {
-			const own = new Set(options.map(([option]) => option));
-			const [extra] = own.difference(allowed);
+			const [extra] = new Set(options.keys()).difference(allowed);
 			if (extra !== undefined) {
 				throw new UnsupportedError(
 					`option ${extra} of {#${name}} is absent from the base locale ${baseLocale}`,
 					part,
 				);
 			}
-			const [missing] = required.difference(own);
+			const [missing] = required.difference(options);
 			if (missing !== undefined) {
 				throw new UnsupportedError(
 					`{#${name}} is missing the option ${missing} it has in the base locale ${baseLocale}`,
@@ -493,7 +512,7 @@ const checkAgainstBase = (
 
 /** a non-fatal compilation diagnostic. */
 export interface CompileWarning extends Diagnostic {
-	code: LowerWarning['code'];
+	code: MessageWarning['code'];
 	severity: 'warning';
 }
 
@@ -604,7 +623,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	const warnings: CompileWarning[] = [];
 	const lowerIn = (locale: string, { message, origin }: SourcedMessage, against?: LoweredMessage) => {
 		const scope: MessageScope = { locale, origin, path };
-		const warn = ({ node, notes, ...warning }: LowerWarning): void => {
+		const warn = ({ node, notes, ...warning }: MessageWarning): void => {
 			warnings.push({
 				...warning,
 				notes: [...notes, scopeNote(scope)],
