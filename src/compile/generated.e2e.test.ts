@@ -141,7 +141,7 @@ describe('hostile names', () => {
 					'default = {$first-name} {$first_name} {$user.name}',
 					'LOCALE = locale',
 					'markup = {#b}bold{/b}',
-					"it's = quoted",
+					"it\\'s = quoted",
 					'con = device',
 					'crlf = a\\r\\nb {$x}',
 					'',

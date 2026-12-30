@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { mapSpan } from '../span.ts';
 
-import { parseResource, ResourceParseError } from './parse.ts';
+import { formatId, parseResource, ResourceParseError } from './parse.ts';
 
 const fixture = (name: string): string =>
 	readFileSync(new URL(`../__fixtures__/resource/${name}`, import.meta.url), 'utf8');
@@ -104,6 +104,40 @@ describe('parseResource', () => {
 		expect(sections[0].id).toEqual(['a', 'b', 'c']);
 	});
 
+	it('keeps blank lines inside a value but not around it', () => {
+		const { sections } = parseResource('m =\n\n  a\n\n  \n  b\n\nn = c');
+		expect(sections[0].entries).toMatchObject([
+			{ id: ['m'], value: 'a\n\n\nb' },
+			{ id: ['n'], value: 'c' },
+		]);
+	});
+
+	it('trims unescaped trailing whitespace from each line', () => {
+		const { sections } = parseResource('a = x  \n  y\t\nb = x\\  \nc = x\\\\  ');
+		expect(sections[0].entries).toMatchObject([{ value: 'x\ny' }, { value: 'x ' }, { value: 'x\\\\' }]);
+	});
+
+	it('allows whitespace around the dots of an identifier', () => {
+		const { sections } = parseResource('[ a . b ]\nc . d = x');
+		expect(sections[0]).toMatchObject({ entries: [{ id: ['c', 'd'] }], id: ['a', 'b'] });
+	});
+
+	it('keeps an escaped space at the end of an identifier', () => {
+		const { sections } = parseResource('[ a\\  ]\nb\\  = x');
+		expect(sections[0]).toMatchObject({ entries: [{ id: ['b '] }], id: ['a '] });
+	});
+
+	it('formats control characters of an identifier on one line', () => {
+		expect(formatId(['a\nb'])).toBe(String.raw`a\U00000ab`);
+		expect(parseResource(`${formatId(['a\nb'])} = x`).sections[0].entries[0]).toMatchObject({ id: ['a\nb'] });
+	});
+
+	it('decodes escapes in an identifier', () => {
+		const { sections } = parseResource(String.raw`a\.b\ c\x41\/ = x`);
+		expect(sections[0].entries[0]).toMatchObject({ id: ['a.b cA/'] });
+		expect(formatId(['a.b cA/', 'd'])).toBe(String.raw`a\.b\ cA\/.d`);
+	});
+
 	describe('escapes', () => {
 		it('processes \\n, \\t, \\xHH and \\uHHHH', () => {
 			const { sections } = parseResource(String.raw`m = a\nb\tc\x41B`);
@@ -132,6 +166,19 @@ describe('parseResource', () => {
 
 		it('rejects an invalid escape', () => {
 			expect(() => parseResource(String.raw`m = \q`)).toThrow(/invalid escape/);
+		});
+
+		it.each([
+			['a symbol', 'a/b = x', '`/` in an identifier must be escaped'],
+			['whitespace', 'a b = x', 'whitespace in an identifier must be escaped'],
+			['an unknown escape', 'a\\q = x', 'invalid escape \\q in identifier'],
+			['an empty segment', 'a..b = x', 'empty identifier segment'],
+		])('rejects %s in an identifier', (_name, source, message) => {
+			expect(() => parseResource(source)).toThrow(message);
+		});
+
+		it('rejects an indented item', () => {
+			expect(() => parseResource('# note\n  a = b')).toThrow('unexpected indentation');
 		});
 
 		it('spans the orphaned metadata line', () => {
@@ -163,7 +210,7 @@ describe('parseResource', () => {
 		};
 
 		it('spans the identifier without surrounding whitespace', () => {
-			const source = '  a.b  = x';
+			const source = 'a.b  = x';
 			const { idSpan } = entry(source);
 			expect(source.slice(idSpan.start, idSpan.end)).toBe('a.b');
 		});

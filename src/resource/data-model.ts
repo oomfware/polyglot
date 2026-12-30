@@ -1,4 +1,4 @@
-// draft W3C model: https://github.com/w3c/i18n-discuss/blob/gh-pages/explainers/message-resources.md
+// draft W3C model: https://github.com/w3c/message-resources/blob/main/resource.d.ts
 
 import type { OffsetMap, Span } from '../span.ts';
 

@@ -286,7 +286,7 @@ describe('rejections', () => {
 
 describe('generated paths and names', () => {
 	it('keeps message files inside the messages directory', () => {
-		const files = Object.keys(build(['@locale en\n---\na/b = c\n[\\.\\.]\nx = a\n[con]\ny = b\n']));
+		const files = Object.keys(build(['@locale en\n---\na\\/b = c\n[\\.\\.]\nx = a\n[con]\ny = b\n']));
 		expect(files.filter((path) => path.startsWith('messages/')).toSorted()).toEqual([
 			'messages/a~2f~b.ts',
 			'messages/con~/y.ts',
@@ -301,7 +301,9 @@ describe('generated paths and names', () => {
 	});
 
 	it('encodes quotes in message filenames', () => {
-		expect(build(["@locale en\n---\nit's = a\n"])['_messages.ts']).toContain(`from './messages/it~27~s.ts'`);
+		expect(build(["@locale en\n---\nit\\'s = a\n"])['_messages.ts']).toContain(
+			`from './messages/it~27~s.ts'`,
+		);
 	});
 
 	it('quotes the functions module specifier', () => {

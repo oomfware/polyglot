@@ -3,7 +3,7 @@ import type { OffsetMap, OffsetRun, Span } from '../span.ts';
 
 import type { Comment, Entry, Metadata, Resource, Section } from './data-model.ts';
 
-// draft W3C grammar: https://github.com/w3c/i18n-discuss/blob/gh-pages/explainers/message-resource.abnf
+// draft W3C grammar: https://github.com/w3c/message-resources/blob/main/resource.abnf
 
 /** thrown when source violates the message resource grammar. */
 export class ResourceParseError extends CompileError {
@@ -51,6 +51,16 @@ const lineSpan = (src: Lines, i: number): Span => columnSpan(src, i, 0, src.line
 
 const isBlank = (line: string): boolean => /^[ \t]*$/.test(line);
 
+const skipWhitespace = (line: string, column: number): number => {
+	let end = column;
+	while (line[end] === ' ' || line[end] === '\t') {
+		end++;
+	}
+	return end;
+};
+
+const isIndented = (line: string): boolean => /^[ \t]/.test(line);
+
 const isFrontmatter = (line: string): boolean => /^---[ \t]*$/.test(line);
 
 const isSectionHead = (line: string): boolean => line.startsWith('[');
@@ -60,6 +70,13 @@ const trimComment = (line: string): string =>
 		.slice(1)
 		.replace(/^[ \t]/, '')
 		.replace(/[ \t]+$/, '');
+
+// an odd run of backslashes escapes the first trailing whitespace character, which is kept.
+const trimValueEnd = (text: string): string => {
+	const trimmed = text.replace(/[ \t]+$/, '');
+	const backslashes = trimmed.length - trimmed.replace(/\\+$/, '').length;
+	return backslashes % 2 === 1 ? text.slice(0, trimmed.length + 1) : trimmed;
+};
 
 // #endregion
 
@@ -77,6 +94,52 @@ const fromHex = (raw: string, at: number, length: number, span: Span): string =>
 		throw new ResourceParseError(`escape \\${raw[at + 1]} is out of range`, span);
 	}
 	return String.fromCodePoint(code);
+};
+
+interface Escape {
+	/** characters consumed after the backslash. */
+	length: number;
+	text: string;
+}
+
+// decode an escape valid in both identifiers and values, or return `undefined` for any other.
+const decodeEscape = (
+	raw: string,
+	at: number,
+	spanOf: (from: number, to: number) => Span,
+): Escape | undefined => {
+	const hex = (length: number): Escape => ({
+		length: length + 1,
+		text: fromHex(raw, at, length, spanOf(at, at + length + 1)),
+	});
+	const next = raw[at + 1];
+	switch (next) {
+		case ' ':
+		case '\t': {
+			return { length: 1, text: next };
+		}
+		case 'n': {
+			return { length: 1, text: '\n' };
+		}
+		case 'r': {
+			return { length: 1, text: '\r' };
+		}
+		case 't': {
+			return { length: 1, text: '\t' };
+		}
+		case 'u': {
+			return hex(4);
+		}
+		case 'U': {
+			return hex(6);
+		}
+		case 'x': {
+			return hex(2);
+		}
+		default: {
+			return undefined;
+		}
+	}
 };
 
 interface Decoded {
@@ -104,11 +167,6 @@ const unescapeValue = (raw: string, at: readonly number[], end: number): Decoded
 		end: at[Math.min(to, raw.length - 1)] + 1,
 		start: at[from],
 	});
-	const decode = (text: string, from: number, to: number): void => {
-		const { end: escapeEnd, start: source } = escapeSpan(from, to);
-		runs.push({ derived: value.length, escapeEnd, source });
-		value += text;
-	};
 
 	for (let i = 0; i < raw.length; i++) {
 		if (raw[i] !== '\\') {
@@ -130,43 +188,15 @@ const unescapeValue = (raw: string, at: readonly number[], end: number): Decoded
 				i++;
 				break;
 			}
-			case ' ': {
-				decode(' ', i, i + 1);
-				i++;
-				break;
-			}
-			case 'n': {
-				decode('\n', i, i + 1);
-				i++;
-				break;
-			}
-			case 'r': {
-				decode('\r', i, i + 1);
-				i++;
-				break;
-			}
-			case 't': {
-				decode('\t', i, i + 1);
-				i++;
-				break;
-			}
-			case 'x': {
-				decode(fromHex(raw, i, 2, escapeSpan(i, i + 3)), i, i + 3);
-				i += 3;
-				break;
-			}
-			case 'u': {
-				decode(fromHex(raw, i, 4, escapeSpan(i, i + 5)), i, i + 5);
-				i += 5;
-				break;
-			}
-			case 'U': {
-				decode(fromHex(raw, i, 6, escapeSpan(i, i + 7)), i, i + 7);
-				i += 7;
-				break;
-			}
 			default: {
-				throw new ResourceParseError(`invalid escape \\${next ?? ''}`, escapeSpan(i, i + 1));
+				const escape = decodeEscape(raw, i, escapeSpan);
+				if (escape === undefined) {
+					throw new ResourceParseError(`invalid escape \\${next ?? ''}`, escapeSpan(i, i + 1));
+				}
+				const { end: escapeEnd, start: source } = escapeSpan(i, i + escape.length);
+				runs.push({ derived: value.length, escapeEnd, source });
+				value += escape.text;
+				i += escape.length;
 			}
 		}
 	}
@@ -177,46 +207,79 @@ const unescapeValue = (raw: string, at: readonly number[], end: number): Decoded
 
 // #region identifiers
 
-// split an identifier without treating escaped dots as separators.
+const ID_CHAR =
+	/^[\w\-\u00a1-\u1fff\u{200c}-\u{200d}\u2030-\u205e\u2070-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u{10000}-\u{effff}]$/u;
+
+const ID_SYMBOL = /^[!-/:-@[-`{-~\u00a1-\u00bf\u00d7\u00f7\u2010-\u2027\u2030-\u205e\u2190-\u2bff]$/;
+
+// split an identifier into its segments. whitespace may surround the dots between them.
 const parseId = (raw: string, span: Span): string[] => {
 	const segments: string[] = [];
 	let current = '';
+	let ended = false;
+	const finish = (): void => {
+		if (current === '') {
+			throw new ResourceParseError('empty identifier segment', span);
+		}
+		// canonically equivalent spellings name the same message.
+		segments.push(current.normalize('NFC'));
+		current = '';
+		ended = false;
+	};
 	for (let i = 0; i < raw.length; i++) {
-		const c = raw[i];
-		if (c === '\\') {
+		if (raw[i] === '.') {
+			finish();
+			continue;
+		}
+		if (raw[i] === ' ' || raw[i] === '\t') {
+			ended = current !== '';
+			continue;
+		}
+		if (ended) {
+			throw new ResourceParseError('whitespace in an identifier must be escaped with `\\`', span);
+		}
+		if (raw[i] === '\\') {
 			const next = raw[i + 1];
 			if (next === undefined) {
 				throw new ResourceParseError('trailing backslash in identifier', span);
 			}
-			current += next;
-			i++;
+			const escape = ID_SYMBOL.test(next) ? { length: 1, text: next } : decodeEscape(raw, i, () => span);
+			if (escape === undefined) {
+				throw new ResourceParseError(`invalid escape \\${next} in identifier`, span);
+			}
+			current += escape.text;
+			i += escape.length;
 			continue;
 		}
-		if (c === '.') {
-			segments.push(current.trim());
-			current = '';
-			continue;
+		const char = String.fromCodePoint(raw.codePointAt(i)!);
+		if (!ID_CHAR.test(char)) {
+			throw new ResourceParseError(`\`${char}\` in an identifier must be escaped with \`\\\``, span);
 		}
-		current += c;
+		current += char;
+		i += char.length - 1;
 	}
-	segments.push(current.trim());
-	return segments.map((segment) => {
-		if (segment === '') {
-			throw new ResourceParseError('empty identifier segment', span);
-		}
-		// canonically equivalent spellings name the same message.
-		return segment.normalize('NFC');
-	});
+	finish();
+	return segments;
+};
+
+const escapeIdChar = (char: string): string => {
+	if (ID_CHAR.test(char)) {
+		return char;
+	}
+	if (ID_SYMBOL.test(char) || char === ' ') {
+		return `\\${char}`;
+	}
+	return `\\U${char.codePointAt(0)!.toString(16).padStart(6, '0')}`;
 };
 
 /**
- * format a resource identifier, escaping delimiters and backslashes.
+ * format a resource identifier, escaping delimiters, symbols, and whitespace.
  *
  * @param path identifier segments
  * @returns the dotted identifier
  */
 export const formatId = (path: string[]): string =>
-	path.map((segment) => segment.replace(/[\\.=[\]]/g, '\\$&')).join('.');
+	path.map((segment) => Array.from(segment, escapeIdChar).join('')).join('.');
 
 // #endregion
 
@@ -228,31 +291,43 @@ interface ParsedValue extends Decoded {
 
 // join indented continuation lines before unescaping.
 const parseValue = (src: Lines, start: number, column: number): ParsedValue => {
-	const parts = [{ offset: src.starts[start] + column, text: src.lines[start].slice(column) }];
+	const segment = (i: number, from: number): { lineEnd: number; offset: number; text: string } => ({
+		lineEnd: src.starts[i] + src.lines[i].length,
+		offset: src.starts[i] + from,
+		text: trimValueEnd(src.lines[i].slice(from)),
+	});
+	const segments = [segment(start, column)];
 	let next = start + 1;
-	for (; next < src.lines.length; next++) {
-		const line = src.lines[next];
-		if (!/^[ \t]/.test(line) || isBlank(line)) {
+	for (let i = next; i < src.lines.length; i++) {
+		const line = src.lines[i];
+		if (isBlank(line)) {
+			continue;
+		}
+		if (!isIndented(line)) {
 			break;
 		}
-		const text = line.replace(/^[ \t]+/, '');
-		parts.push({ offset: src.starts[next] + line.length - text.length, text });
+		// blank lines belong to the value only when it continues after them.
+		for (; next < i; next++) {
+			segments.push(segment(next, src.lines[next].length));
+		}
+		segments.push(segment(i, skipWhitespace(line, 0)));
+		next = i + 1;
 	}
-	// omit the empty segment before a value that starts on the next line.
-	const segments = parts.length > 1 && parts[0].text === '' ? parts.slice(1) : parts;
+	while (segments.length > 1 && segments[0].text === '') {
+		segments.shift();
+	}
 
 	let raw = '';
 	const at: number[] = [];
-	for (const [index, segment] of segments.entries()) {
+	for (const [index, { offset, text }] of segments.entries()) {
 		if (index > 0) {
 			// a join maps to the line break it replaces.
-			const previous = segments[index - 1];
 			raw += '\n';
-			at.push(previous.offset + previous.text.length);
+			at.push(segments[index - 1].lineEnd);
 		}
-		raw += segment.text;
-		for (let k = 0; k < segment.text.length; k++) {
-			at.push(segment.offset + k);
+		raw += text;
+		for (let k = 0; k < text.length; k++) {
+			at.push(offset + k);
 		}
 	}
 	const last = segments[segments.length - 1];
@@ -275,11 +350,7 @@ const parseMetadata = (src: Lines, start: number): ParsedMetadata => {
 	if (space === -1) {
 		return { meta: { key: body, value: '' }, next: start + 1 };
 	}
-	let column = 1 + space;
-	while (column < line.length && (line[column] === ' ' || line[column] === '\t')) {
-		column++;
-	}
-	const parsed = parseValue(src, start, column);
+	const parsed = parseValue(src, start, skipWhitespace(line, 1 + space));
 	return { meta: { key: body.slice(0, space), value: parsed.value }, next: parsed.next };
 };
 
@@ -288,12 +359,13 @@ const parseMetadata = (src: Lines, start: number): ParsedMetadata => {
 // #region sections and entries
 
 const parseSectionHead = (src: Lines, i: number): string[] => {
-	const match = /^(\[[ \t]*)(.*?)[ \t]*\][ \t]*$/.exec(src.lines[i]);
+	const match = /^(\[[ \t]*)(.*)\][ \t]*$/.exec(src.lines[i]);
 	if (match === null) {
 		throw new ResourceParseError('invalid section header', lineSpan(src, i));
 	}
 	const from = match[1].length;
-	return parseId(match[2], columnSpan(src, i, from, from + match[2].length));
+	const id = trimValueEnd(match[2]);
+	return parseId(id, columnSpan(src, i, from, from + id.length));
 };
 
 interface EntryHead {
@@ -318,15 +390,9 @@ const parseEntryHead = (src: Lines, i: number): EntryHead => {
 	if (equals >= line.length) {
 		throw new ResourceParseError('expected `=` in entry', lineSpan(src, i));
 	}
-	const raw = line.slice(0, equals);
-	const id = raw.trim();
-	const from = raw.length - raw.trimStart().length;
-	const idSpan = columnSpan(src, i, from, from + id.length);
-	let valueColumn = equals + 1;
-	while (valueColumn < line.length && (line[valueColumn] === ' ' || line[valueColumn] === '\t')) {
-		valueColumn++;
-	}
-	return { id: parseId(id, idSpan), idSpan, valueColumn };
+	const id = trimValueEnd(line.slice(0, equals));
+	const idSpan = columnSpan(src, i, 0, id.length);
+	return { id: parseId(id, idSpan), idSpan, valueColumn: skipWhitespace(line, equals + 1) };
 };
 
 // #endregion
@@ -422,6 +488,9 @@ export const parseResource = (source: string): Resource<string> => {
 			pendingComment = [];
 			pendingMeta = [];
 			continue;
+		}
+		if (isIndented(line)) {
+			throw new ResourceParseError('unexpected indentation', lineSpan(src, i));
 		}
 		const head = parseEntryHead(src, i);
 		const parsed = parseValue(src, i, head.valueColumn);
