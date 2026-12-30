@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { SourceFile } from '../diagnostic.ts';
 
@@ -13,8 +13,6 @@ const fixture = (path: string): SourceFile => ({
 	path,
 	text: readFileSync(new URL(`../__fixtures__/${path}`, import.meta.url), 'utf8'),
 });
-
-const runtimePath = fileURLToPath(new URL('../runtime.ts', import.meta.url));
 
 interface Generated {
 	m: Record<string, (...args: unknown[]) => string>;
@@ -33,7 +31,7 @@ const buildAndImport = async (
 	for (const file of compile({ baseLocale: 'en', functions, resources }).files) {
 		const target = join(outDir, file.path);
 		mkdirSync(dirname(target), { recursive: true });
-		writeFileSync(target, file.content.replaceAll('@oomfware/polyglot/runtime', runtimePath));
+		writeFileSync(target, file.content);
 	}
 	return await import(pathToFileURL(join(outDir, 'index.ts')).href);
 };
@@ -206,6 +204,7 @@ describe('number semantics', () => {
 					'fraction =',
 					'  .local $a = {$n :integer}',
 					'  {{{$a :number minimumFractionDigits=2}}}',
+					'once = {$n :number minimumFractionDigits=7}',
 					'floor =',
 					'  .input {$n :number maximumFractionDigits=0 roundingMode=floor}',
 					'  .match $n',
@@ -235,6 +234,14 @@ describe('number semantics', () => {
 	it('inherits options through a re-annotated local', () => {
 		expect(m['inherited']({ n: 1 })).toBe('1.00');
 		expect(m['fraction']({ n: 2.5 })).toBe('3.00');
+	});
+
+	it('creates each formatter once', () => {
+		const spy = vi.spyOn(Intl, 'NumberFormat');
+		m['once']({ n: 1 });
+		m['once']({ n: 2 });
+		expect(spy).toHaveBeenCalledTimes(1);
+		spy.mockRestore();
 	});
 
 	it('selects the plural category of the formatted value', () => {

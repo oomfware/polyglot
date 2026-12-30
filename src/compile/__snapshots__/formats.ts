@@ -106,84 +106,87 @@ export { _m_stamp as "stamp" };
 
 // ===== intl/datetime/en_565n87.ts =====
 
-import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.DateTimeFormat(
 	"en",
 	{ hour: "numeric", minute: "numeric" }
 ));
 
 // ===== intl/datetime/en_1ystg23.ts =====
 
-import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.DateTimeFormat(
 	"en",
 	{ day: "numeric", month: "short", year: "numeric" }
 ));
 
 // ===== intl/datetime/en_1fgsam7.ts =====
 
-import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.DateTimeFormat(
 	"en",
 	{ day: "numeric", month: "long", weekday: "long", year: "numeric" }
 ));
 
 // ===== intl/number/en_1altynl.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 	"en",
 	{ useGrouping: false }
 ));
 
 // ===== intl/plural/en_1o8i3gp.ts =====
 
-import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => pluralRules("en", { type: "ordinal" }));
+export default /* @__PURE__ */ lazy(() => new Intl.PluralRules(
+	"en",
+	{ type: "ordinal" } as Intl.PluralRulesOptions
+));
 
 // ===== intl/number/en_1aobjfs.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat("en", {}));
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat("en", {}));
 
 // ===== intl/number/en_3vgp0u.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 	"en",
 	{ maximumFractionDigits: 0 }
 ));
 
 // ===== intl/datetime/en_h2644f.ts =====
 
-import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.DateTimeFormat(
 	"en",
 	{ hour: "numeric", minute: "numeric", second: "numeric" }
 ));
 
 // ===== intl/number/en_b1jvlw.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 	"en",
 	{ signDisplay: "always" }
 ));
 
 // ===== intl/datetime/en_52stkh.ts =====
 
-import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.DateTimeFormat(
 	"en",
 	{
 		day: "numeric",
@@ -193,6 +196,25 @@ export default /* @__PURE__ */ lazy(() => dateTimeFormat(
 		year: "numeric"
 	}
 ));
+
+// ===== intl/lazy.ts =====
+
+/**
+ * defer creating a value until it is first read.
+ *
+ * @param create creates the value
+ * @returns holder whose `value` calls `create` once
+ */
+export const lazy = <T>(create: () => T): { readonly value: T } => (
+	{
+		get value(): T {
+			// make later reads plain property accesses.
+			const value = create();
+			Object.defineProperty(this, 'value', { value });
+			return value;
+		},
+	}
+);
 
 // ===== _messages.ts =====
 

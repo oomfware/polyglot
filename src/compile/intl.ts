@@ -16,9 +16,9 @@ export interface IntlInstance {
 }
 
 const CONSTRUCTOR = {
-	datetime: { intl: 'DateTimeFormat', runtime: 'dateTimeFormat' },
-	number: { intl: 'NumberFormat', runtime: 'numberFormat' },
-	plural: { intl: 'PluralRules', runtime: 'pluralRules' },
+	datetime: 'DateTimeFormat',
+	number: 'NumberFormat',
+	plural: 'PluralRules',
 } as const;
 
 const sortKeys = (_key: string, value: unknown) => {
@@ -80,7 +80,7 @@ export class IntlRegistry {
 			return existing;
 		}
 		try {
-			Reflect.construct(Intl[CONSTRUCTOR[kind].intl], [locale, options]);
+			Reflect.construct(Intl[CONSTRUCTOR[kind]], [locale, options]);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			throw new UnsupportedError(`invalid formatter options: ${reason}`, node);
@@ -127,17 +127,40 @@ export const optionsLiteral = (options: ResolvedOptions): string => {
 	return `{ ${entries.join(', ')} }`;
 };
 
+/** module exporting the helper that formatter modules share. */
+export const LAZY_MODULE = {
+	content: `/**
+ * defer creating a value until it is first read.
+ *
+ * @param create creates the value
+ * @returns holder whose \`value\` calls \`create\` once
+ */
+export const lazy = <T>(create: () => T): { readonly value: T } => ({
+	get value(): T {
+		// make later reads plain property accesses.
+		const value = create();
+		Object.defineProperty(this, 'value', { value });
+		return value;
+	},
+});
+`,
+	path: 'intl/lazy.ts',
+};
+
 /**
  * emit a module that lazily constructs an Intl formatter.
  *
  * @param instance instance to emit
  * @returns module source
  */
-export const intlModule = (instance: IntlInstance): string => {
-	const ctor = CONSTRUCTOR[instance.kind].runtime;
+export const intlModule = ({ kind, locale, options }: IntlInstance): string => {
+	const literal = optionsLiteral(options);
+	// TypeScript's lib omits the ES2023 rounding options of plural rules.
+	const typed = kind === 'plural' ? `${literal} as Intl.PluralRulesOptions` : literal;
+	const create = `new Intl.${CONSTRUCTOR[kind]}(${JSON.stringify(locale)}, ${typed})`;
 	// bundlers keep modules whose top-level calls may have side effects.
-	return `import { lazy, ${ctor} } from '@oomfware/polyglot/runtime';
+	return `import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => ${ctor}(${JSON.stringify(instance.locale)}, ${optionsLiteral(instance.options)}));
+export default /* @__PURE__ */ lazy(() => ${create});
 `;
 };

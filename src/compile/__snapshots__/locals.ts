@@ -124,24 +124,46 @@ export { _m_welcome as "welcome" };
 
 // ===== intl/number/en_1icb3w0.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 	"en",
 	{ minimumFractionDigits: 2 }
 ));
 
 // ===== intl/plural/en_1aobjfs.ts =====
 
-import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => pluralRules("en", {}));
+export default /* @__PURE__ */ lazy(() => new Intl.PluralRules(
+	"en",
+	{} as Intl.PluralRulesOptions
+));
 
 // ===== intl/number/en_1aobjfs.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat("en", {}));
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat("en", {}));
+
+// ===== intl/lazy.ts =====
+
+/**
+ * defer creating a value until it is first read.
+ *
+ * @param create creates the value
+ * @returns holder whose `value` calls `create` once
+ */
+export const lazy = <T>(create: () => T): { readonly value: T } => (
+	{
+		get value(): T {
+			// make later reads plain property accesses.
+			const value = create();
+			Object.defineProperty(this, 'value', { value });
+			return value;
+		},
+	}
+);
 
 // ===== _messages.ts =====
 

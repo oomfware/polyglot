@@ -6,7 +6,7 @@ import type { Resource } from '../resource/data-model.ts';
 import { formatId, parseResource } from '../resource/parse.ts';
 
 import { dottedKey, messagePath, messageSpecifier, quote } from './identifier.ts';
-import { intlModule, IntlRegistry } from './intl.ts';
+import { intlModule, IntlRegistry, LAZY_MODULE } from './intl.ts';
 import {
 	compileMessage,
 	type CompileWarning,
@@ -293,8 +293,12 @@ export const compile = (options: CompileOptions): CompileResult => {
 		return { content: compiled.content, path: messagePath(path) };
 	});
 
-	for (const instance of registry.list()) {
+	const instances = registry.list();
+	for (const instance of instances) {
 		files.push({ content: format(intlModule(instance)), path: instance.path });
+	}
+	if (instances.length > 0) {
+		files.push({ content: format(LAZY_MODULE.content), path: LAZY_MODULE.path });
 	}
 
 	// keep support modules outside messages/ to avoid filename collisions.

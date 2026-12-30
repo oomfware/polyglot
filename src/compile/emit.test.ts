@@ -330,6 +330,12 @@ describe('generated paths and names', () => {
 		]);
 	});
 
+	it('imports the package for types only', () => {
+		const files = Object.values(build([fixture('functions/en.poly')], './f.ts'));
+		const imports = files.flatMap((content) => content.match(/^import .*@oomfware.*$/gm) ?? []);
+		expect(imports.filter((line) => !line.startsWith('import type'))).toEqual([]);
+	});
+
 	it('does not collide with support modules', () => {
 		const files = build(['@locale en\n---\n_index = a\nmessages = b\nruntime = c\n']);
 		expect(files['messages/_index.ts']).toContain('"_index"');

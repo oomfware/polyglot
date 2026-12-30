@@ -63,6 +63,8 @@ m['account.billing.status']({ date: new Date() });
 placeholders without a function only accept strings. annotate other values, e.g. `{$count :number}`,
 so they are formatted for the locale.
 
+the generated modules import the package for types only, so it can stay a development dependency.
+
 see the [MessageFormat 2.0 specification](https://messageformat.unicode.org) for the full message
 syntax — selectors, functions, markup, and escaping.
 
@@ -136,8 +138,9 @@ staging writes finish before existing output is moved or removed.
 
 ## custom functions
 
-custom functions are imported by name from the module passed to `--functions`. declare them with
-`defineFunction`, implementing `format` for placeholders and `select` for selectors.
+custom functions are imported by name from the module passed to `--functions`. that module imports
+`defineFunction` at runtime, so without a bundler, install polyglot as a regular dependency. declare
+them with `defineFunction`, implementing `format` for placeholders and `select` for selectors.
 
 literal options are strings; variable options retain their input values. generated message input
 types are inferred from the custom function's parameter types.

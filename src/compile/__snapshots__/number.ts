@@ -15,12 +15,31 @@ export { _m_price as "price" };
 
 // ===== intl/number/en_1icb3w0.ts =====
 
-import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
+import { lazy } from '../lazy.ts';
 
-export default /* @__PURE__ */ lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 	"en",
 	{ minimumFractionDigits: 2 }
 ));
+
+// ===== intl/lazy.ts =====
+
+/**
+ * defer creating a value until it is first read.
+ *
+ * @param create creates the value
+ * @returns holder whose `value` calls `create` once
+ */
+export const lazy = <T>(create: () => T): { readonly value: T } => (
+	{
+		get value(): T {
+			// make later reads plain property accesses.
+			const value = create();
+			Object.defineProperty(this, 'value', { value });
+			return value;
+		},
+	}
+);
 
 // ===== _messages.ts =====
 
