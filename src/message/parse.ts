@@ -9,8 +9,8 @@ export type { Model as Mf2 } from 'messageformat';
 /** thrown for syntactically or structurally invalid MF2. */
 export class MessageParseError extends CompileError {
 	/**
-	 * @param error the error reported by `messageformat`
-	 * @param source the parser input
+	 * @param error error reported by `messageformat`
+	 * @param source parser input
 	 */
 	constructor(error: MessageSyntaxError, source: string) {
 		const { label, message } = describe(error, source);
@@ -63,7 +63,7 @@ export type Spanned = { readonly [cstKey]?: Span };
 /**
  * locate a data model node within its message source.
  *
- * @param node a node from a message returned by {@link parseMessage}
+ * @param node node from a message returned by {@link parseMessage}
  * @returns the node's span, or `undefined` when it was not parsed from source
  */
 export const spanOf = (node: Spanned): Span | undefined => {
@@ -79,9 +79,8 @@ const withoutUnicodeOptions = (options: Model.Options | undefined): Model.Option
 /**
  * parse and validate an MF2 message.
  *
- * @param source the message source
- * @returns the data model with unsupported reserved `u:` options removed; use {@link spanOf} for node
- *   locations
+ * @param source message source
+ * @returns data model with unsupported reserved `u:` options removed; use {@link spanOf} for node locations
  * @throws MessageParseError when the message is invalid, with a span relative to `source`
  */
 export const parseMessage = (source: string): Model.Message => {

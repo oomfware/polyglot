@@ -6,8 +6,8 @@ import { type Mf2, type Spanned, spanOf } from '../message/parse.ts';
 /** thrown for unsupported MF2 functions or options. */
 export class UnsupportedError extends CompileError {
 	/**
-	 * @param message the problem
-	 * @param node the node to highlight, if known
+	 * @param message description of the problem
+	 * @param node node to highlight, if known
 	 */
 	constructor(message: string, node: Spanned | undefined) {
 		super(message, { span: node === undefined ? undefined : spanOf(node) });
@@ -15,8 +15,10 @@ export class UnsupportedError extends CompileError {
 	}
 }
 
+/** formatter family of a built-in MF2 function. */
 export type Family = 'datetime' | 'number';
 
+/** static options resolved for a built-in formatter or plural rules. */
 export type ResolvedOptions = Record<string, boolean | number | string>;
 
 const INTEGER_NUMERIC_OPTIONS = new Set(['maximumSignificantDigits', 'minimumIntegerDigits']);
@@ -176,6 +178,12 @@ const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	return options;
 };
 
+/**
+ * classify an MF2 function name into its formatter family.
+ *
+ * @param name function name
+ * @returns built-in family, `'string'`, or `'custom'`
+ */
 export const familyOf = (name: string): Family | 'custom' | 'string' => {
 	switch (name) {
 		case 'date':
@@ -196,6 +204,13 @@ export const familyOf = (name: string): Family | 'custom' | 'string' => {
 	}
 };
 
+/**
+ * resolve a built-in formatter and its static options.
+ *
+ * @param fn function reference
+ * @returns family and resolved options, or `'string'` for `:string`
+ * @throws UnsupportedError when the function is unknown or an option is unsupported
+ */
 export const resolveFormatter = (
 	fn: Mf2.FunctionRef,
 ): { family: Family; options: ResolvedOptions } | 'string' => {
@@ -215,11 +230,21 @@ export const resolveFormatter = (
 	return { family, options };
 };
 
+/** plural-selection configuration for a numeric selector. */
 export interface PluralSelector {
+	/** whether only exact numeric keys match. */
 	exactOnly: boolean;
+	/** options passed to `Intl.PluralRules`. */
 	options: ResolvedOptions;
 }
 
+/**
+ * resolve plural-selection options for a numeric selector.
+ *
+ * @param fn selector function reference
+ * @returns exact-match flag and plural-rules options
+ * @throws UnsupportedError when the function is not numeric or an option is unsupported
+ */
 export const resolvePluralSelector = (fn: Mf2.FunctionRef): PluralSelector => {
 	if (fn.name !== 'integer' && fn.name !== 'number') {
 		throw new UnsupportedError(`:${fn.name} cannot be used as a numeric selector`, fn);

@@ -2,7 +2,7 @@ import { styleText } from 'node:util';
 
 import type { Span } from './span.ts';
 
-/** source text with a diagnostic path. */
+/** source text paired with the path shown in diagnostics. */
 export interface SourceFile {
 	/** path shown in diagnostics. */
 	path: string;
@@ -27,7 +27,7 @@ export interface Diagnostic {
 	span?: Span;
 }
 
-/** a compilation failure. spans refer to `file.text`, or to the parser input when no file is set. */
+/** a compilation failure. `span` refers to `file.text`, or to the parser input when `file` is absent. */
 export class CompileError extends Error implements Diagnostic {
 	readonly severity = 'error';
 	file: SourceFile | undefined;
@@ -82,8 +82,8 @@ const positionOf = (text: string, offset: number): Position => {
 /**
  * format a span's start location.
  *
- * @param file the file `span` points into
- * @param span the range to describe
+ * @param file file `span` points into
+ * @param span range to describe
  * @returns `path:line:column`
  */
 export const locationOf = (file: SourceFile, span: Span): string => {
@@ -94,10 +94,10 @@ export const locationOf = (file: SourceFile, span: Span): string => {
 /**
  * render a diagnostic with its source location, underline, and notes when available.
  *
- * @param diagnostic the diagnostic to render
- * @param options colour support is detected from `stream`, respecting `NO_COLOR` and `FORCE_COLOR`; output is
+ * @param diagnostic diagnostic to render
+ * @param options color support is detected from `stream`, honoring `NO_COLOR` and `FORCE_COLOR`; output is
  *   plain when omitted
- * @returns the rendered text, without a trailing newline
+ * @returns rendered text, without a trailing newline
  */
 export const formatDiagnostic = (
 	diagnostic: Diagnostic,

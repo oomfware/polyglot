@@ -1,12 +1,15 @@
 import type { ResolvedOptions } from './functions.ts';
 import { propertyKey } from './identifier.ts';
 
+/** kind of shared Intl instance. */
 export type IntlKind = 'datetime' | 'number' | 'plural';
 
+/** a deduplicated Intl formatter module. */
 export interface IntlInstance {
 	kind: IntlKind;
 	locale: string;
 	options: ResolvedOptions;
+	/** POSIX path of the generated module. */
 	path: string;
 }
 
@@ -46,10 +49,19 @@ const hash = (text: string): string => {
 	return ((h ^ (h >>> 9)) >>> 0).toString(36);
 };
 
+/** deduplicates Intl formatter instances across compiled messages. */
 export class IntlRegistry {
 	readonly #instances = new Map<string, IntlInstance>();
 	readonly #paths = new Set<string>();
 
+	/**
+	 * return the existing instance for these parameters, or register a new one.
+	 *
+	 * @param kind formatter kind
+	 * @param locale BCP 47 locale tag
+	 * @param options resolved formatter options
+	 * @returns the instance
+	 */
 	intern(kind: IntlKind, locale: string, options: ResolvedOptions): IntlInstance {
 		const serialized = canonicalJson(options);
 		const key = `${kind}|${locale}|${serialized}`;
@@ -70,6 +82,11 @@ export class IntlRegistry {
 		return instance;
 	}
 
+	/**
+	 * list all registered instances in registration order.
+	 *
+	 * @returns registered instances
+	 */
 	list(): IntlInstance[] {
 		return [...this.#instances.values()];
 	}
@@ -81,6 +98,12 @@ const CONSTRUCTOR: Record<IntlKind, string> = {
 	plural: 'pluralRules',
 };
 
+/**
+ * emit an options object literal.
+ *
+ * @param options resolved options
+ * @returns a JavaScript object literal
+ */
 export const optionsLiteral = (options: ResolvedOptions): string => {
 	const keys = Object.keys(options).toSorted();
 	if (keys.length === 0) {
@@ -94,6 +117,12 @@ export const optionsLiteral = (options: ResolvedOptions): string => {
 	return `{ ${entries.join(', ')} }`;
 };
 
+/**
+ * emit a module that lazily constructs an Intl formatter.
+ *
+ * @param instance instance to emit
+ * @returns module source
+ */
 export const intlModule = (instance: IntlInstance): string => {
 	const ctor = CONSTRUCTOR[instance.kind];
 	return `import { lazy, ${ctor} } from '@oomfware/polyglot/runtime';

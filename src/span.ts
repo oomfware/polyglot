@@ -1,10 +1,10 @@
-/** a zero-based UTF-16 range, inclusive at `start` and exclusive at `end`. */
+/** a zero-based UTF-16 range, inclusive of `start` and exclusive of `end`. */
 export interface Span {
 	end: number;
 	start: number;
 }
 
-/** maps UTF-16 offsets in transformed text back to its source. */
+/** maps UTF-16 offsets in derived text back to its source. */
 export interface OffsetMap {
 	/** source offset past the derived text. */
 	end: number;
@@ -14,12 +14,12 @@ export interface OffsetMap {
 	runs: readonly OffsetRun[];
 }
 
-/** a mapping from `derived` to the next run, or the end of the derived text. */
+/** a mapping from `derived` to the next run, or to the end of the derived text. */
 export interface OffsetRun {
 	/** derived offset where the run starts. */
 	derived: number;
 	/**
-	 * exclusive end of a source escape. every code unit in this run maps to the whole escape. omit for a
+	 * exclusive end of a source escape; every code unit in the run maps to the whole escape. omitted for a
 	 * one-to-one mapping of consecutive code units.
 	 */
 	escapeEnd?: number;
@@ -43,11 +43,11 @@ const unitSpan = (map: OffsetMap, offset: number): Span => {
 };
 
 /**
- * map a derived span to its source, including whole escape sequences.
+ * map a derived span to its source, expanding escapes to whole escape sequences.
  *
- * @param map the offset map of the derived text
- * @param span a span within the derived text; clamped to its bounds
- * @returns the span within the source
+ * @param map offset map of the derived text
+ * @param span range within the derived text; clamped to its bounds
+ * @returns the corresponding source range
  */
 export const mapSpan = (map: OffsetMap, span: Span): Span => {
 	const start = span.start >= map.length ? map.end : unitSpan(map, Math.max(span.start, 0)).start;

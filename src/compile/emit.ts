@@ -17,18 +17,18 @@ import {
 
 /** options for a compilation run. */
 export interface CompileOptions {
-	/** the fallback locale; a resource must provide it. */
+	/** fallback locale; a resource must provide it. */
 	baseLocale: string;
 	/**
 	 * module exporting `CustomFunction` objects by MF2 name. relative specifiers (`./`, `../`) resolve against
 	 * the output root.
 	 */
 	functions?: string;
-	/** `.poly` resources, each with `@locale`. paths only label diagnostics. */
+	/** `.poly` resources, each declaring `@locale`; paths only label diagnostics. */
 	resources: SourceFile[];
 }
 
-/** a generated file to write under the output root. */
+/** a file to write under the output root. */
 export interface GeneratedFile {
 	/** file contents. */
 	content: string;
@@ -171,15 +171,21 @@ const checkFileCollisions = (groups: MessageGroup[]): void => {
 const runtimeModule = (baseLocale: string, locales: string[]): string =>
 	`export type Locale = ${locales.map((locale) => JSON.stringify(locale)).join(' | ')};
 
+/** the fallback locale, used when no available locale matches. */
 export const baseLocale: Locale = ${JSON.stringify(baseLocale)};
 
+/** locales provided by compiled resources. */
 export const availableLocales: readonly Locale[] = ${JSON.stringify(locales)};
 
+/** the active locale; set with \`setLocale\`. */
 export let LOCALE: Locale = baseLocale;
 
 /**
  * match a requested locale to an available one, dropping trailing subtags until one matches.
- * falls back to the base locale when none does, or when the tag is invalid.
+ * falls back to the base locale when none matches or the tag is invalid.
+ *
+ * @param locale requested BCP 47 locale tag
+ * @returns the matching available locale, or \`baseLocale\`
  */
 export const resolveLocale = (locale: string): Locale => {
 	const exact = availableLocales.find((available) => available === locale);
@@ -205,12 +211,21 @@ export const resolveLocale = (locale: string): Locale => {
 	}
 };
 
-/** set the active locale, resolved with \`resolveLocale\`. */
+/**
+ * set the active locale, resolved with \`resolveLocale\`.
+ *
+ * @param locale requested BCP 47 locale tag
+ */
 export const setLocale = (locale: string): void => {
 	LOCALE = resolveLocale(locale);
 };
 
-/** the locale a message call formats in: the per-call override, or the active locale. */
+/**
+ * resolve the locale a message call formats in: the per-call override, or the active locale.
+ *
+ * @param options per-call options
+ * @returns the resolved locale
+ */
 export const localeOf = (options: { locale?: string } | undefined): Locale =>
 	options?.locale === undefined ? LOCALE : resolveLocale(options.locale);
 `;
@@ -223,7 +238,7 @@ const indexModule = (groups: MessageGroup[]): string =>
 /**
  * compile resources into TypeScript modules.
  *
- * @param options the compilation options
+ * @param options compilation options
  * @returns generated files and warnings
  * @throws CompileError when a resource or message is invalid or unsupported, a resource lacks `@locale`, or a
  *   message lacks a base-locale entry

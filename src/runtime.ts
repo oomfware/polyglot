@@ -4,10 +4,10 @@ export interface Lazy<T> {
 }
 
 /**
- * compute and cache a value on first access.
+ * compute a value on first access and cache it.
  *
- * @param fn the computation to run on first access
- * @returns a holder whose `value` runs `fn` once on first read
+ * @param fn computation to run on first access
+ * @returns holder whose `value` invokes `fn` once
  */
 export const lazy = <T>(fn: () => T): Lazy<T> => ({
 	get value(): T {
@@ -21,8 +21,8 @@ export const lazy = <T>(fn: () => T): Lazy<T> => ({
 /**
  * create an `Intl.DateTimeFormat`.
  *
- * @param locale the BCP 47 locale
- * @param options the formatter options
+ * @param locale BCP 47 locale tag
+ * @param options formatter options
  * @returns the date-time formatter
  */
 export const dateTimeFormat = (locale: string, options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormat =>
@@ -31,22 +31,22 @@ export const dateTimeFormat = (locale: string, options?: Intl.DateTimeFormatOpti
 /**
  * create an `Intl.NumberFormat`.
  *
- * @param locale the BCP 47 locale
- * @param options the formatter options
- * @returns the formatter
+ * @param locale BCP 47 locale tag
+ * @param options formatter options
+ * @returns the number formatter
  */
 export const numberFormat = (locale: string, options?: Intl.NumberFormatOptions): Intl.NumberFormat =>
 	new Intl.NumberFormat(locale, options);
 
-/** plural-rules options, including the ES2023 rounding options TypeScript's lib omits. */
+/** plural-rules options, including the ES2023 rounding options omitted from TypeScript's lib. */
 export type PluralRulesOptions = Intl.PluralRulesOptions &
 	Pick<Intl.NumberFormatOptions, 'roundingIncrement' | 'roundingMode' | 'roundingPriority'>;
 
 /**
  * create an `Intl.PluralRules`.
  *
- * @param locale the BCP 47 locale
- * @param options the plural-rules options
+ * @param locale BCP 47 locale tag
+ * @param options plural-rules options
  * @returns the plural rules
  */
 export const pluralRules = (locale: string, options?: PluralRulesOptions): Intl.PluralRules =>

@@ -1,6 +1,6 @@
 const EMPTY: Record<string, unknown> = {};
 
-/** an unnamed span closer paired with its opener by nesting. */
+/** an unnamed span closer, paired with its opener by nesting. */
 export interface Close {
 	type: 'close';
 }
@@ -43,7 +43,7 @@ export interface Renderers<T> {
 /**
  * create a text part.
  *
- * @param value the text value
+ * @param value text content
  * @returns the part
  */
 export const text = (value: string): Text => ({ type: 'text', value });
@@ -51,9 +51,9 @@ export const text = (value: string): Text => ({ type: 'text', value });
 /**
  * create a span opener.
  *
- * @param name the element name
- * @param options the element options
- * @param attributes the element attributes
+ * @param name element name
+ * @param options element options
+ * @param attributes element attributes
  * @returns the part
  */
 export const open = (
@@ -70,11 +70,11 @@ export const open = (
 export const close = (): Close => ({ type: 'close' });
 
 /**
- * create a standalone markup element.
+ * create a standalone element.
  *
- * @param name the element name
- * @param options the element options
- * @param attributes the element attributes
+ * @param name element name
+ * @param options element options
+ * @param attributes element attributes
  * @returns the part
  */
 export const standalone = (

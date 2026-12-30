@@ -161,11 +161,11 @@ const buildDeclarations = (declarations: Mf2.Declaration[]): Map<string, Mf2.Exp
 // #region expression resolution
 
 interface Resolution {
-	/** the operand after resolving declarations. */
+	/** operand after resolving declarations. */
 	arg: Mf2.Literal | Mf2.VariableRef | undefined;
-	/** the annotation with inherited options. */
+	/** annotation with inherited options. */
 	fn: Mf2.FunctionRef | undefined;
-	/** the annotated declaration whose formatted value an unannotated reference can reuse. */
+	/** annotated declaration whose formatted value an unannotated reference can reuse. */
 	owner: string | undefined;
 	/** whether `:integer` rounds the operand, here or in a declaration it re-annotates. */
 	rounded: boolean;
@@ -442,10 +442,10 @@ type SelectorInfo =
 			family: 'number';
 			/** keys that can never match. */
 			dead: Set<string>;
-			/** the value matched against numeric keys. */
+			/** value matched against numeric keys. */
 			exact: string;
 			spec: PluralSelector;
-			/** the value matched against plural categories. */
+			/** value matched against plural categories. */
 			value: string;
 	  }
 	| { family: 'string'; exact: string };
@@ -673,9 +673,9 @@ const eachMarkup = (message: Mf2.Message, visit: (part: Mf2.Markup) => void): vo
 /** a reference to a caller-supplied variable. */
 interface InputUse {
 	ref: Mf2.VariableRef;
-	/** the function receiving this reference as an operand or option. */
+	/** function receiving this reference as an operand or option. */
 	fn: Mf2.FunctionRef | undefined;
-	/** the option name, if used as an option value. */
+	/** option name, when used as an option value. */
 	option: string | undefined;
 }
 
@@ -710,7 +710,7 @@ const inputUses = (message: Mf2.Message): InputUse[] => {
 
 interface MarkupUse {
 	first: Mf2.Markup | undefined;
-	/** the first open or standalone part of each element. */
+	/** first open or standalone part of each element. */
 	names: Map<string, Mf2.Markup>;
 }
 
@@ -865,7 +865,7 @@ export interface CompileWarning extends Diagnostic {
 /** a message's location in a resource. */
 export interface MessageOrigin {
 	file: SourceFile;
-	/** the entry's identifier within `file`. */
+	/** entry identifier within `file`. */
 	id: Span;
 	/** maps message offsets to `file` offsets. */
 	offsets: OffsetMap;
@@ -895,8 +895,8 @@ const scopeNote = (scope: MessageScope): string => `in message ${dottedKey(scope
 /**
  * run a step and attach message context to its compile errors.
  *
- * @param scope the message being processed
- * @param step the step to run
+ * @param scope message being processed
+ * @param step step to run
  * @returns the step's result
  * @throws the original error; adds a file, mapped span, and message/locale note to {@link CompileError}
  *   instances without a file
@@ -915,19 +915,35 @@ export const inMessage = <T>(scope: MessageScope, step: () => T): T => {
 	}
 };
 
+/** input for compiling one message across its locales. */
 export interface CompileMessageInput {
+	/** fallback locale; the message must be defined in it. */
 	baseLocale: string;
+	/** module exporting custom functions by MF2 name, or `undefined` when none are used. */
 	functions: string | undefined;
+	/** messages keyed by locale. */
 	messages: Map<string, SourcedMessage>;
+	/** message identifier segments. */
 	path: string[];
+	/** shared Intl instance registry. */
 	registry: IntlRegistry;
 }
 
+/** compiled message module and diagnostics. */
 export interface CompileMessageResult {
+	/** module source. */
 	content: string;
+	/** non-fatal diagnostics. */
 	warnings: CompileWarning[];
 }
 
+/**
+ * compile one message into a TypeScript module.
+ *
+ * @param input compilation input
+ * @returns module source and warnings
+ * @throws CompileError when a locale fails to compile
+ */
 export const compileMessage = (input: CompileMessageInput): CompileMessageResult => {
 	const { baseLocale, functions, messages, path, registry } = input;
 	const base = messages.get(baseLocale);

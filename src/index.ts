@@ -18,27 +18,27 @@ export interface FunctionContext {
  * a custom MF2 function, exported by name from the functions module. implement `format` to use it in a
  * placeholder and `select` to use it as a selector.
  *
- * re-annotation with the same function merges options; new options override inherited ones. re-annotation
- * with a different function is a compile error.
+ * re-annotation with the same function merges options, with new options overriding inherited ones.
+ * re-annotation with a different function is a compile error.
  */
 export interface CustomFunction<V = unknown, O extends object = object> {
 	/**
-	 * format a value.
+	 * format the operand.
 	 *
 	 * @param value the operand, or `undefined` when the expression has none
-	 * @param options expression options except reserved `u:` options; literals are strings
+	 * @param options expression options except reserved `u:` options; literal values are strings
 	 * @param context the call context
 	 * @returns the formatted string
 	 */
 	format?(value: V, options: O, context: FunctionContext): string;
 	/**
-	 * rank variant keys against a value.
+	 * rank variant keys against the operand.
 	 *
 	 * @param value the operand, or `undefined` when the expression has none
-	 * @param options expression options except reserved `u:` options; literals are strings
+	 * @param options expression options except reserved `u:` options; literal values are strings
 	 * @param keys the non-catch-all keys at this selector's position
 	 * @param context the call context
-	 * @returns unique matching entries from `keys`, most preferred first; empty if none match
+	 * @returns unique entries from `keys`, most preferred first; empty when none match
 	 */
 	select?(value: V, options: O, keys: readonly string[], context: FunctionContext): readonly string[];
 }
@@ -48,10 +48,10 @@ type CustomMethods<V, O extends object, K extends keyof CustomFunction> = {
 };
 
 /**
- * declare a custom function with full method signatures, even when its implementation omits unused trailing
+ * declare a custom function with full method signatures, even when the implementation omits unused trailing
  * parameters.
  *
- * @param fn the function's implementation
+ * @param fn the function implementation
  * @returns `fn` unchanged
  */
 export const defineFunction = <V, O extends object, K extends keyof CustomFunction>(
@@ -61,24 +61,24 @@ export const defineFunction = <V, O extends object, K extends keyof CustomFuncti
 type MethodParam<F, K extends keyof CustomFunction, I extends number> =
 	F extends Record<K, (...args: infer A) => unknown> ? A[I] : unknown;
 
-/** operand type accepted by all implemented custom-function methods. */
+/** operand type accepted by every implemented method of `F`. */
 export type CustomValue<F> = MethodParam<F, 'format', 0> & MethodParam<F, 'select', 0>;
 
-/** options type accepted by all implemented custom-function methods. */
+/** options type accepted by every implemented method of `F`. */
 export type CustomOptions<F> = NonNullable<MethodParam<F, 'format', 1>> &
 	NonNullable<MethodParam<F, 'select', 1>>;
 
 /** per-call options accepted by every generated message function. */
 export interface MessageOptions {
-	/** format for this locale instead of the active one set by `setLocale`. */
+	/** locale for this call instead of the active locale set by `setLocale`. */
 	locale?: string;
 }
 
 /**
- * discard markup and concatenate its text.
+ * discard markup and concatenate the text.
  *
- * @param parts the parts a markup message returned
- * @returns the concatenated text of every text part
+ * @param parts parts returned by a markup message
+ * @returns the concatenated text of all text parts
  */
 export const partsToString = (parts: readonly Part[]): string => {
 	let out = '';
@@ -93,11 +93,11 @@ export const partsToString = (parts: readonly Part[]): string => {
 /**
  * render a well-nested markup part list.
  *
- * @param parts the parts a markup message returned
- * @param renderers a renderer keyed by every element name the message uses
+ * @param parts parts returned by a markup message
+ * @param renderers renderer for every element name the message uses
  * @param text lift a text run into the node type; identity by default
  * @returns the rendered top-level nodes
- * @throws TypeError when a part names an element absent from `renderers`
+ * @throws TypeError when a part names an element missing from `renderers`
  */
 export const render = <T = string>(
 	parts: readonly Part[],
