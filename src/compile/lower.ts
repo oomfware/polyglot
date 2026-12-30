@@ -1,6 +1,12 @@
 import type { Mf2, Spanned } from '../message/parse.ts';
 
-import { checkOptions, familyOf, resolvePluralSelector, UnsupportedError } from './functions.ts';
+import {
+	checkOptions,
+	familyOf,
+	resolveOffset,
+	resolvePluralSelector,
+	UnsupportedError,
+} from './functions.ts';
 
 /** a warning found while lowering, located by data model node. */
 export interface LowerWarning {
@@ -11,14 +17,18 @@ export interface LowerWarning {
 	notes: string[];
 }
 
+/** a change made to a numeric operand: rounding, or adding an integer. */
+type Step = number | 'round';
+
+/** a literal, or a caller-supplied variable with the changes its declarations make to it. */
+export type Operand = Mf2.Literal | (Mf2.VariableRef & { steps?: Step[] });
+
 /** an expression with its declarations resolved. */
 export interface Value {
-	/** a literal, a caller-supplied variable, or `undefined` when the expression has no operand. */
-	arg: Mf2.Literal | Mf2.VariableRef | undefined;
+	/** `undefined` when the expression has no operand. */
+	arg: Operand | undefined;
 	/** annotation with inherited options. */
 	fn: Mf2.FunctionRef | undefined;
-	/** whether `:integer` rounds the operand, here or in a declaration it re-annotates. */
-	rounded: boolean;
 }
 
 /** a markup element and its content. */
@@ -26,7 +36,7 @@ export interface TagNode {
 	type: 'tag';
 	children: PatternNode[];
 	/** options as operands, without expression formatting. */
-	options: [name: string, arg: Mf2.Literal | Mf2.VariableRef][];
+	options: [name: string, arg: Operand][];
 	part: Mf2.Markup;
 }
 
@@ -83,32 +93,65 @@ const withOptions = (fn: Mf2.FunctionRef, inherited: Mf2.Options | undefined): M
 	options: { ...inherited, ...fn.options },
 });
 
-// custom, number, and date/time functions inherit the options of a value they re-annotate.
-const annotate = ({ arg, fn: inner, rounded }: Value, fn: Mf2.FunctionRef): Value => {
-	const to = familyOf(fn.name);
-	const from = inner && familyOf(inner.name);
-	const plain = { arg, fn, rounded: fn.name === 'integer' };
-	if (inner === undefined || from === undefined) {
-		return plain;
+const checkNumeric = (arg: Operand | undefined, fn: Mf2.FunctionRef): void => {
+	if (arg?.type === 'literal' && !NUMBER_LITERAL.test(arg.value)) {
+		throw new UnsupportedError(`:${fn.name} requires a number, not ${JSON.stringify(arg.value)}`, fn);
 	}
-	if (from === 'custom' && fn.name !== inner.name) {
+};
+
+const applyStep = (arg: Operand | undefined, step: Step, fn: Mf2.FunctionRef): Operand | undefined => {
+	if (arg === undefined) {
+		return arg;
+	}
+	if (arg.type === 'variable') {
+		// rounding again changes nothing, since every other step adds an integer.
+		const steps = arg.steps ?? [];
+		return step === 'round' && steps.includes('round') ? arg : { ...arg, steps: [...steps, step] };
+	}
+	checkNumeric(arg, fn);
+	const value = Number(arg.value);
+	return { ...arg, value: String(step === 'round' ? Math.round(value) : value + step) };
+};
+
+const isWhole = (arg: Operand | undefined): boolean =>
+	arg?.type === 'variable'
+		? arg.steps?.includes('round') === true
+		: arg !== undefined && Number.isInteger(Number(arg.value));
+
+// custom, number, and date/time functions inherit the options of a value they re-annotate.
+const annotate = ({ arg, fn: inner }: Value, fn: Mf2.FunctionRef): Value => {
+	const from = inner && familyOf(inner.name);
+	if (inner !== undefined && from === 'custom' && fn.name !== inner.name) {
 		// custom functions expose formatted strings, not values another function can re-annotate.
 		throw new UnsupportedError(`a :${inner.name} value cannot be re-annotated with :${fn.name}`, fn);
 	}
-	if (from !== to || to === 'string') {
-		return plain;
+	const to = familyOf(fn.name);
+	if (arg === undefined && to !== 'custom') {
+		throw new UnsupportedError(`:${fn.name} requires an operand`, fn);
 	}
-	return {
-		arg,
-		fn: withOptions(fn, inner.options),
-		rounded: to === 'number' && (rounded || fn.name === 'integer'),
-	};
+	const inherited = from === to ? inner?.options : undefined;
+	switch (fn.name) {
+		case 'integer': {
+			return { arg: applyStep(arg, 'round', fn), fn: withOptions(fn, inherited) };
+		}
+		case 'offset': {
+			// the result formats and selects like `:number`.
+			const number: Mf2.FunctionRef = { ...fn, name: 'number', options: { ...inherited } };
+			return { arg: applyStep(arg, resolveOffset(fn), fn), fn: number };
+		}
+		default: {
+			if (to === 'number') {
+				checkNumeric(arg, fn);
+			}
+			return { arg, fn: withOptions(fn, inherited) };
+		}
+	}
 };
 
 // number selectors match keys against `String(value)`, then plural categories.
 const unreachableReason = (
 	key: string,
-	{ exactOnly, rounded }: { exactOnly: boolean; rounded: boolean },
+	{ exactOnly, whole }: { exactOnly: boolean; whole: boolean },
 ): string | undefined => {
 	if (!NUMBER_LITERAL.test(key)) {
 		return exactOnly ? 'select=exact disables plural category keys' : undefined;
@@ -117,8 +160,8 @@ const unreachableReason = (
 	if (String(value) !== key) {
 		return `numeric keys match the value's canonical form, ${String(value)}`;
 	}
-	if (rounded && !Number.isInteger(value)) {
-		return ':integer rounds its operand to a whole number';
+	if (whole && !Number.isInteger(value)) {
+		return 'the operand is always a whole number';
 	}
 	return undefined;
 };
@@ -153,14 +196,14 @@ export const lowerMessage = (message: Mf2.Message, warn: (warning: LowerWarning)
 	};
 
 	const lookup = (arg: Mf2.Literal | Mf2.VariableRef | undefined): Value =>
-		(arg?.type === 'variable' ? scope.get(arg.name) : undefined) ?? { arg, fn: undefined, rounded: false };
+		(arg?.type === 'variable' ? scope.get(arg.name) : undefined) ?? { arg, fn: undefined };
 
 	// options and markup use a declaration's operand, not its formatted output.
 	const optionArg = (
 		value: Mf2.Literal | Mf2.VariableRef,
 		fn: Mf2.FunctionRef | undefined,
 		name: string,
-	): Mf2.Literal | Mf2.VariableRef => {
+	): Operand => {
 		const arg = lookup(value).arg ?? value;
 		use(arg, fn, name);
 		return arg;
@@ -254,7 +297,7 @@ export const lowerMessage = (message: Mf2.Message, warn: (warning: LowerWarning)
 		return { ...value, fn: value.fn };
 	});
 
-	const matchers = selectors.map(({ fn, rounded }, level): ((key: Mf2.Literal) => Cell | undefined) => {
+	const matchers = selectors.map(({ arg, fn }, level): ((key: Mf2.Literal) => Cell | undefined) => {
 		switch (familyOf(fn.name)) {
 			case 'custom': {
 				return ({ value: key }) => ({ type: 'candidate', key });
@@ -263,11 +306,12 @@ export const lowerMessage = (message: Mf2.Message, warn: (warning: LowerWarning)
 				throw new UnsupportedError(`:${fn.name} cannot be used as a selector`, fn);
 			}
 			case 'number': {
-				const { exactOnly } = resolvePluralSelector(fn);
+				const { exactOnly, scale } = resolvePluralSelector(fn);
+				const whole = scale === 1 && isWhole(arg);
 				const warned = new Set<string>();
 				return (node) => {
 					const key = node.value;
-					const reason = unreachableReason(key, { exactOnly, rounded });
+					const reason = unreachableReason(key, { exactOnly, whole });
 					if (reason === undefined) {
 						return { type: NUMBER_LITERAL.test(key) ? 'exact' : 'category', key };
 					}

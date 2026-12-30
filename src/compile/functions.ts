@@ -18,12 +18,10 @@ export class UnsupportedError extends CompileError {
 /** formatter family of a built-in MF2 function. */
 export type Family = 'datetime' | 'number';
 
-/** static options resolved for a built-in formatter or plural rules. */
-export type ResolvedOptions = Record<string, boolean | number | string>;
+/** options resolved for a built-in formatter or plural rules; variables are read on each call. */
+export type ResolvedOptions = Record<string, boolean | number | string | Mf2.VariableRef>;
 
-const INTEGER_NUMERIC_OPTIONS = new Set(['maximumSignificantDigits', 'minimumIntegerDigits']);
-const INTEGER_STRING_OPTIONS = new Set(['select', 'signDisplay', 'useGrouping']);
-const NUMBER_DIGIT_OPTIONS = new Set([
+const DIGIT_OPTIONS = new Set([
 	'maximumFractionDigits',
 	'maximumSignificantDigits',
 	'minimumFractionDigits',
@@ -31,34 +29,110 @@ const NUMBER_DIGIT_OPTIONS = new Set([
 	'minimumSignificantDigits',
 	'roundingIncrement',
 ]);
-const NUMBER_STRING_OPTIONS = new Set([
+const NUMBER_OPTIONS = [
+	...DIGIT_OPTIONS,
 	'roundingMode',
 	'roundingPriority',
-	'select',
 	'signDisplay',
 	'trailingZeroDisplay',
 	'useGrouping',
-]);
-// plural selection must use the formatter's rounding rules.
-const PLURAL_OPTIONS = new Set([...NUMBER_DIGIT_OPTIONS, 'roundingMode', 'roundingPriority']);
-const DATE_OPTIONS = ['calendar', 'fields', 'length', 'timeZone'];
-const TIME_OPTIONS = ['calendar', 'hour12', 'precision', 'timeZone', 'timeZoneStyle'];
-const DATETIME_OPTIONS = [
-	'calendar',
-	'dateFields',
-	'dateLength',
-	'hour12',
-	'timePrecision',
-	'timeZone',
-	'timeZoneStyle',
 ];
-const OPTIONS = new Map([
-	['date', new Set(DATE_OPTIONS)],
-	['datetime', new Set(DATETIME_OPTIONS)],
-	['integer', new Set([...INTEGER_NUMERIC_OPTIONS, ...INTEGER_STRING_OPTIONS])],
-	['number', new Set([...NUMBER_DIGIT_OPTIONS, ...NUMBER_STRING_OPTIONS])],
+// plural selection must use the formatter's rounding rules.
+const PLURAL_OPTIONS = [...DIGIT_OPTIONS, 'roundingMode', 'roundingPriority'];
+
+/** options that can be variables, with a valid value to check the others against. */
+const VARIABLE_OPTIONS = new Map([
+	['calendar', 'gregory'],
+	['currency', 'USD'],
+	['timeZone', 'UTC'],
+	['unit', 'meter'],
+]);
+
+interface NumericFunction {
+	options: Set<string>;
+	/** option without a default. */
+	required?: string;
+	selects: boolean;
+	style?: string;
+}
+
+const NUMERIC_FUNCTIONS = new Map<string, NumericFunction>([
+	[
+		'currency',
+		{
+			options: new Set([
+				'currency',
+				'currencyDisplay',
+				'currencySign',
+				'fractionDigits',
+				'maximumSignificantDigits',
+				'minimumIntegerDigits',
+				'minimumSignificantDigits',
+				'roundingIncrement',
+				'roundingMode',
+				'roundingPriority',
+				'trailingZeroDisplay',
+				'useGrouping',
+			]),
+			required: 'currency',
+			selects: false,
+			style: 'currency',
+		},
+	],
+	[
+		// rounds its operand, so its formatter needs no rounding options.
+		'integer',
+		{
+			options: new Set([
+				'maximumSignificantDigits',
+				'minimumIntegerDigits',
+				'select',
+				'signDisplay',
+				'useGrouping',
+			]),
+			selects: true,
+		},
+	],
+	['number', { options: new Set([...NUMBER_OPTIONS, 'select']), selects: true }],
+	// adjusts its operand; formatting and selection are left to `:number`.
+	['offset', { options: new Set(['add', 'subtract']), selects: true }],
+	[
+		'percent',
+		{
+			options: new Set([
+				'maximumFractionDigits',
+				'maximumSignificantDigits',
+				'minimumFractionDigits',
+				'minimumSignificantDigits',
+				'roundingMode',
+				'roundingPriority',
+				'signDisplay',
+				'trailingZeroDisplay',
+				'useGrouping',
+			]),
+			selects: true,
+			style: 'percent',
+		},
+	],
+	[
+		'unit',
+		{
+			options: new Set([...NUMBER_OPTIONS, 'unit', 'unitDisplay']),
+			required: 'unit',
+			selects: false,
+			style: 'unit',
+		},
+	],
+]);
+
+const OTHER_OPTIONS = new Map([
+	['date', new Set(['calendar', 'fields', 'length', 'timeZone'])],
+	[
+		'datetime',
+		new Set(['calendar', 'dateFields', 'dateLength', 'hour12', 'timePrecision', 'timeZone', 'timeZoneStyle']),
+	],
 	['string', new Set<string>()],
-	['time', new Set(TIME_OPTIONS)],
+	['time', new Set(['calendar', 'hour12', 'precision', 'timeZone', 'timeZoneStyle'])],
 ]);
 const DATE_FIELDS = new Set([
 	'day-weekday',
@@ -80,6 +154,9 @@ const literal = (name: string, value: Mf2.Literal | Mf2.VariableRef): string => 
 	return value.value;
 };
 
+const literalOrVariable = (name: string, value: Mf2.Literal | Mf2.VariableRef): string | Mf2.VariableRef =>
+	value.type === 'variable' && VARIABLE_OPTIONS.has(name) ? value : literal(name, value);
+
 const positiveInteger = (name: string, value: Mf2.Literal | Mf2.VariableRef): number => {
 	const raw = literal(name, value);
 	if (!/^(?:0|[1-9][0-9]*)$/.test(raw)) {
@@ -96,22 +173,26 @@ const enumerated = (name: string, value: Mf2.Literal | Mf2.VariableRef, allowed:
 	return raw;
 };
 
-// `:integer` rounds its operand, so its formatter needs no rounding options.
 const numberOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
-	const isInteger = fn.name === 'integer';
-	const options: ResolvedOptions = {};
-	const numeric = isInteger ? INTEGER_NUMERIC_OPTIONS : NUMBER_DIGIT_OPTIONS;
-	const strings = isInteger ? INTEGER_STRING_OPTIONS : NUMBER_STRING_OPTIONS;
+	const { options: allowed, required, style } = NUMERIC_FUNCTIONS.get(fn.name)!;
+	const options: ResolvedOptions = style === undefined ? {} : { style };
 	for (const [name, value] of Object.entries(fn.options ?? {})) {
-		if (numeric.has(name)) {
-			options[name] = positiveInteger(name, value);
+		// options inherited from another function may not apply.
+		if (!allowed.has(name)) {
 			continue;
 		}
-		// options inherited from another function may not apply, but must still be static.
-		const raw = literal(name, value);
-		if (strings.has(name)) {
-			options[name] = raw;
+		if (name === 'fractionDigits') {
+			if (literal(name, value) !== 'auto') {
+				const digits = positiveInteger(name, value);
+				options.maximumFractionDigits = digits;
+				options.minimumFractionDigits = digits;
+			}
+		} else {
+			options[name] = DIGIT_OPTIONS.has(name) ? positiveInteger(name, value) : literalOrVariable(name, value);
 		}
+	}
+	if (required !== undefined && options[required] === undefined) {
+		throw new UnsupportedError(`:${fn.name} requires the option ${required}`, fn);
 	}
 	if (options.useGrouping === 'never') {
 		options.useGrouping = false;
@@ -122,9 +203,9 @@ const numberOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 	const kind = fn.name;
 	const options: ResolvedOptions = {};
-	const opt = (name: string): string | undefined => {
+	const opt = (name: string): string | Mf2.VariableRef | undefined => {
 		const value = fn.options?.[name];
-		return value === undefined ? undefined : literal(name, value);
+		return value === undefined ? undefined : literalOrVariable(name, value);
 	};
 	const choice = (name: string, allowed: Set<string>): string | undefined => {
 		const value = fn.options?.[name];
@@ -202,15 +283,14 @@ const dateTimeOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
  * @returns built-in family, `'string'`, or `'custom'`
  */
 export const familyOf = (name: string): Family | 'custom' | 'string' => {
+	if (NUMERIC_FUNCTIONS.has(name)) {
+		return 'number';
+	}
 	switch (name) {
 		case 'date':
 		case 'datetime':
 		case 'time': {
 			return 'datetime';
-		}
-		case 'integer':
-		case 'number': {
-			return 'number';
 		}
 		case 'string': {
 			return 'string';
@@ -228,7 +308,7 @@ export const familyOf = (name: string): Family | 'custom' | 'string' => {
  * @throws UnsupportedError when an option does not exist
  */
 export const checkOptions = (fn: Mf2.FunctionRef): void => {
-	const allowed = OPTIONS.get(fn.name);
+	const allowed = NUMERIC_FUNCTIONS.get(fn.name)?.options ?? OTHER_OPTIONS.get(fn.name);
 	for (const name of Object.keys(fn.options ?? {})) {
 		if (allowed?.has(name) === false) {
 			throw new UnsupportedError(`:${fn.name} has no option ${name}`, fn);
@@ -237,7 +317,49 @@ export const checkOptions = (fn: Mf2.FunctionRef): void => {
 };
 
 /**
- * resolve a built-in formatter and its static options.
+ * resolve the adjustment `:offset` makes to its operand.
+ *
+ * @param fn `:offset` function reference
+ * @returns integer to add
+ * @throws UnsupportedError unless exactly one of `add` and `subtract` is a non-negative integer literal
+ */
+export const resolveOffset = (fn: Mf2.FunctionRef): number => {
+	const { add, subtract } = fn.options ?? {};
+	if ((add === undefined) === (subtract === undefined)) {
+		throw new UnsupportedError(':offset requires either the option add or subtract', fn);
+	}
+	return add === undefined ? -positiveInteger('subtract', subtract) : positiveInteger('add', add);
+};
+
+/**
+ * check formatter options by constructing the formatter.
+ *
+ * @param constructor `Intl` constructor name
+ * @param options resolved options
+ * @param node node to highlight when the options are invalid
+ * @throws UnsupportedError when `Intl` rejects the options
+ */
+export const checkFormatter = (
+	constructor: 'DateTimeFormat' | 'NumberFormat' | 'PluralRules',
+	options: ResolvedOptions,
+	node: Spanned | undefined,
+): void => {
+	const sample = Object.fromEntries(
+		Object.entries(options).map(([name, value]) => [
+			name,
+			typeof value === 'object' ? VARIABLE_OPTIONS.get(name) : value,
+		]),
+	);
+	try {
+		Reflect.construct(Intl[constructor], ['en', sample]);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new UnsupportedError(`invalid formatter options: ${reason}`, node);
+	}
+};
+
+/**
+ * resolve a built-in formatter and its options.
  *
  * @param fn function reference
  * @returns family and resolved options, or `'string'` for `:string`
@@ -268,6 +390,8 @@ export interface PluralSelector {
 	exactOnly: boolean;
 	/** options passed to `Intl.PluralRules`. */
 	options: ResolvedOptions;
+	/** factor applied to the operand before matching. */
+	scale: number;
 }
 
 /**
@@ -278,8 +402,8 @@ export interface PluralSelector {
  * @throws UnsupportedError when the function is not numeric or an option is unsupported
  */
 export const resolvePluralSelector = (fn: Mf2.FunctionRef): PluralSelector => {
-	if (fn.name !== 'integer' && fn.name !== 'number') {
-		throw new UnsupportedError(`:${fn.name} cannot be used as a numeric selector`, fn);
+	if (NUMERIC_FUNCTIONS.get(fn.name)?.selects !== true) {
+		throw new UnsupportedError(`:${fn.name} cannot be used as a selector`, fn);
 	}
 	const number = numberOptions(fn);
 	// exact matching does not use plural rules but still needs valid options.
@@ -290,5 +414,5 @@ export const resolvePluralSelector = (fn: Mf2.FunctionRef): PluralSelector => {
 			options[name] = value;
 		}
 	}
-	return { exactOnly: number.select === 'exact', options };
+	return { exactOnly: number.select === 'exact', options, scale: fn.name === 'percent' ? 100 : 1 };
 };

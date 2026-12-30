@@ -185,6 +185,15 @@ describe('rejections', () => {
 		`);
 	});
 
+	it('rejects a built-in function without an operand', () => {
+		expect(() => compileOne('{:number}')).toThrow(':number requires an operand');
+	});
+
+	it('rejects a literal operand that is not a number', () => {
+		expect(() => compileOne('{abc :integer}')).toThrow(':integer requires a number, not "abc"');
+		expect(() => compileOne('{abc :number}')).toThrow(':number requires a number, not "abc"');
+	});
+
 	it('locates a resource syntax error', () => {
 		expect(failure(['@locale en\n---\nm = a \\q\n'])).toMatchInlineSnapshot(`
 			"error: invalid escape \\q
@@ -330,6 +339,13 @@ describe('generated paths and names', () => {
 		]);
 	});
 
+	it('shares one module between variable names that supply the same option', () => {
+		const files = build([
+			'@locale en\n---\na = {$x :currency currency=$a}\nb = {$x :currency currency=$b}\n',
+		]);
+		expect(Object.keys(files).filter((path) => path.startsWith('intl/number/'))).toHaveLength(1);
+	});
+
 	it('imports the package for types only', () => {
 		const files = Object.values(build([fixture('functions/en.poly')], './f.ts'));
 		const imports = files.flatMap((content) => content.match(/^import .*@oomfware.*$/gm) ?? []);
@@ -361,6 +377,14 @@ describe('generated paths and names', () => {
 });
 
 describe('expression resolution', () => {
+	it('does not call a custom selector whose keys are all catch-alls', () => {
+		const resources = sources([
+			'@locale en\n---\nm =\n  .input {$a :fn}\n  .input {$b :integer}\n  .match $a $b\n  * 1 {{one}}\n  * * {{many}}\n',
+		]);
+		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
+		expect(file.content).not.toContain('.select(');
+	});
+
 	it('merges options when a custom function re-annotates its own value', () => {
 		const resources = sources(['@locale en\n---\nm =\n  .local $a = {$x :fn a=1}\n  {{{$a :fn b=2}}}\n']);
 		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
@@ -371,6 +395,14 @@ describe('expression resolution', () => {
 		const resources = sources(['@locale en\n---\nm = {$x :fn u:dir=rtl a=1}\n']);
 		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
 		expect(file.content).toContain('_f0.format(_v_x, { a: "1" }, _c0)');
+	});
+
+	it('passes the operand of a declaration as an option, with its rounding and offset', () => {
+		const resources = sources([
+			'@locale en\n---\nm =\n  .input {$n :integer}\n  .local $rest = {$n :offset subtract=1}\n  {{{$x :fn of=$rest}}}\n',
+		]);
+		const [file] = compile({ baseLocale: 'en', functions: './f.ts', resources }).files;
+		expect(file.content).toContain('{ of: (Math.round(_v_n) - 1) }');
 	});
 
 	it('types an input by every annotation applied to it', () => {
@@ -409,7 +441,7 @@ describe('warnings', () => {
 		});
 		expect(warnings.map((warning) => `${warning.message}: ${warning.notes[0]}`)).toEqual([
 			`selector key "1.0" can never match: numeric keys match the value's canonical form, 1`,
-			'selector key "1.5" can never match: :integer rounds its operand to a whole number',
+			'selector key "1.5" can never match: the operand is always a whole number',
 		]);
 	});
 

@@ -4,13 +4,20 @@ import { CompileError, type Diagnostic, type SourceFile } from '../diagnostic.ts
 import { type Mf2, spanOf } from '../message/parse.ts';
 import { mapSpan, type OffsetMap, type Span } from '../span.ts';
 
-import { familyOf, resolveFormatter, resolvePluralSelector, UnsupportedError } from './functions.ts';
+import {
+	familyOf,
+	type ResolvedOptions,
+	resolveFormatter,
+	resolvePluralSelector,
+	UnsupportedError,
+} from './functions.ts';
 import { bindingName, dottedKey, localName, propertyKey, quote, rootPrefix } from './identifier.ts';
-import type { IntlInstance, IntlRegistry } from './intl.ts';
+import type { IntlInstance, IntlKind, IntlRegistry } from './intl.ts';
 import {
 	type LoweredMessage,
 	lowerMessage,
 	type LowerWarning,
+	type Operand,
 	type PatternNode,
 	type Row,
 	type TagNode,
@@ -119,15 +126,16 @@ interface Context {
 
 const inputBinding = (name: string): string => bindingName('_v_', name);
 
-const printArg = (
-	arg: Mf2.Literal | Mf2.VariableRef | undefined,
-	family: 'datetime' | 'number' | 'string',
-): string => {
+const printArg = (arg: Operand | undefined, family: 'datetime' | 'number' | 'string'): string => {
 	if (arg === undefined) {
 		return 'undefined';
 	}
 	if (arg.type === 'variable') {
-		return inputBinding(arg.name);
+		let code = inputBinding(arg.name);
+		for (const step of arg.steps ?? []) {
+			code = step === 'round' ? `Math.round(${code})` : `(${code} ${step < 0 ? '-' : '+'} ${Math.abs(step)})`;
+		}
+		return code;
 	}
 	switch (family) {
 		case 'datetime': {
@@ -144,11 +152,6 @@ const printArg = (
 	}
 };
 
-const printNumber = ({ arg, rounded }: Value): string => {
-	const code = printArg(arg, 'number');
-	return rounded ? `Math.round(${code})` : code;
-};
-
 const printCall = (
 	method: 'format' | 'select',
 	{ arg, fn }: Value & { fn: Mf2.FunctionRef },
@@ -159,6 +162,23 @@ const printCall = (
 	);
 	const callee = `${imports.useFunction(fn)}.${method}`;
 	return `${callee}(${printArg(arg, 'string')}, { ${options.join(', ')} }, ${imports.useContext(locale)})`;
+};
+
+const printIntl = (
+	kind: IntlKind,
+	{ fn, options }: { fn: Mf2.FunctionRef; options: ResolvedOptions },
+	{ imports, locale, registry }: Context,
+): string => {
+	const instance = registry.intern(kind, locale, options, fn);
+	const name = imports.useIntl(instance);
+	if (instance.params.length === 0) {
+		return `${name}.value`;
+	}
+	const args = instance.params.map((param) => {
+		const value = options[param];
+		return typeof value === 'object' ? printArg(value, 'string') : JSON.stringify(value);
+	});
+	return `${name}(${args.join(', ')})`;
 };
 
 const printValue = (value: Value, ctx: Context): string => {
@@ -173,9 +193,9 @@ const printValue = (value: Value, ctx: Context): string => {
 	if (resolved === 'string') {
 		return printArg(arg, 'string');
 	}
-	const instance = ctx.registry.intern(resolved.family, ctx.locale, resolved.options, fn);
-	const code = resolved.family === 'number' ? printNumber(value) : printArg(arg, 'datetime');
-	return `${ctx.imports.useIntl(instance)}.value.format(${code})`;
+	const { family, options } = resolved;
+	const formatter = printIntl(family, { fn, options }, ctx);
+	return `${formatter}.format(${printArg(arg, family)})`;
 };
 
 // #endregion
@@ -259,14 +279,19 @@ const printBody = ({ rows, selectors }: LoweredMessage, ctx: Context): string =>
 			}
 			continue;
 		}
+		if (!types.has('category') && !types.has('exact')) {
+			continue;
+		}
+		const { options, scale } = resolvePluralSelector(selector.fn);
+		const operand = printArg(selector.arg, 'number');
+		const scaled = scale === 1 ? operand : `${operand} * ${scale}`;
 		if (types.has('exact')) {
-			setup.push(`const _s${level} = ${printNumber(selector)};`);
+			setup.push(`const _s${level} = ${scaled};`);
 		}
 		if (types.has('category')) {
-			const { options } = resolvePluralSelector(selector.fn);
-			const rules = ctx.imports.useIntl(ctx.registry.intern('plural', ctx.locale, options, selector.fn));
-			const subject = types.has('exact') ? `_s${level}` : printNumber(selector);
-			setup.push(`const _p${level} = ${rules}.value.select(${subject});`);
+			const rules = printIntl('plural', { fn: selector.fn, options }, ctx);
+			const subject = types.has('exact') ? `_s${level}` : scaled;
+			setup.push(`const _p${level} = ${rules}.select(${subject});`);
 		}
 	}
 

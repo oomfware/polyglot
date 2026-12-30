@@ -249,6 +249,109 @@ describe('number semantics', () => {
 	});
 });
 
+describe('standard functions', () => {
+	let m: Generated['m'];
+
+	beforeAll(async () => {
+		({ m } = await buildAndImport('.e2e-tmp-standard', [
+			{
+				path: 'en.poly',
+				text: [
+					'@locale en',
+					'---',
+					'price = {$n :currency currency=EUR}',
+					'priced = {$n :currency currency=$code fractionDigits=0}',
+					'share = {$n :percent}',
+					'progress =',
+					'  .input {$n :percent}',
+					'  .match $n',
+					'  100 {{done}}',
+					'  * {{{$n} done}}',
+					'distance = {$n :unit unit=kilometer unitDisplay=long}',
+					'likes =',
+					'  .input {$n :integer}',
+					'  .local $others = {$n :offset subtract=1}',
+					'  .match $n $others',
+					'  0 * {{nobody}}',
+					'  1 * {{you}}',
+					'  * one {{you and {$others} other}}',
+					'  * * {{you and {$others} others}}',
+					'when = {$d :datetime timeZone=$zone calendar=$calendar}',
+					'literal = {5 :offset add=2}',
+					'',
+				].join('\n'),
+			},
+		]));
+	});
+
+	afterAll(() => {
+		cleanup('.e2e-tmp-standard');
+	});
+
+	it('formats currencies, with the currency fixed or supplied', () => {
+		expect(m['price']({ n: 5 })).toBe('€5.00');
+		expect(m['priced']({ code: 'EUR', n: 5 })).toBe('€5');
+		expect(m['priced']({ code: 'USD', n: 5 })).toBe('$5');
+	});
+
+	it('reuses formatters for supplied currencies, up to a limit', () => {
+		const spy = vi.spyOn(Intl, 'NumberFormat');
+		const codes = Array.from(
+			{ length: 65 },
+			(_, i) => `X${String.fromCharCode(65 + (i % 26), 65 + Math.floor(i / 26))}`,
+		);
+		m['priced']({ code: codes[0], n: 1 });
+		m['priced']({ code: codes[0], n: 2 });
+		expect(spy).toHaveBeenCalledTimes(1);
+		for (const code of codes) {
+			m['priced']({ code, n: 1 });
+		}
+		expect(spy).toHaveBeenCalledTimes(65);
+		m['priced']({ code: codes[64], n: 1 });
+		expect(spy).toHaveBeenCalledTimes(65);
+		m['priced']({ code: codes[0], n: 1 });
+		expect(spy).toHaveBeenCalledTimes(66);
+		spy.mockRestore();
+	});
+
+	it('formats percentages and selects on the displayed number', () => {
+		expect(m['share']({ n: 0.25 })).toBe('25%');
+		expect(m['progress']({ n: 1 })).toBe('done');
+		expect(m['progress']({ n: 0.5 })).toBe('50% done');
+	});
+
+	it('formats units', () => {
+		expect(m['distance']({ n: 3 })).toBe('3 kilometers');
+	});
+
+	it('formats and selects on an offset', () => {
+		expect([0, 1, 2, 5].map((n) => m['likes']({ n }))).toEqual([
+			'nobody',
+			'you',
+			'you and 1 other',
+			'you and 4 others',
+		]);
+		expect(m['literal']()).toBe('7');
+	});
+
+	it('reads the time zone and calendar from variables', () => {
+		const d = new Date(Date.UTC(2024, 0, 1, 12));
+		const options = {
+			day: 'numeric',
+			hour: 'numeric',
+			minute: 'numeric',
+			month: 'short',
+			year: 'numeric',
+		} as const;
+		for (const timeZone of ['UTC', 'Asia/Tokyo']) {
+			const expected = new Intl.DateTimeFormat('en', { ...options, calendar: 'buddhist', timeZone }).format(
+				d,
+			);
+			expect(m['when']({ calendar: 'buddhist', d, zone: timeZone })).toBe(expected);
+		}
+	});
+});
+
 describe('multiple selectors', () => {
 	let m: Generated['m'];
 

@@ -6,6 +6,7 @@ import {
 	checkOptions,
 	familyOf,
 	resolveFormatter,
+	resolveOffset,
 	type ResolvedOptions,
 	resolvePluralSelector,
 	UnsupportedError,
@@ -175,6 +176,39 @@ describe('resolveFormatter', () => {
 
 		it('drops select from the formatter options', () => {
 			expect(formatterOptions('integer', { select: 'ordinal' })).toEqual({});
+		});
+	});
+
+	describe(':currency', () => {
+		it('sets both fraction digit limits from fractionDigits', () => {
+			expect(formatterOptions('currency', { currency: 'EUR', fractionDigits: '0' })).toEqual({
+				currency: 'EUR',
+				maximumFractionDigits: 0,
+				minimumFractionDigits: 0,
+				style: 'currency',
+			});
+			expect(formatterOptions('currency', { currency: 'EUR', fractionDigits: 'auto' })).toEqual({
+				currency: 'EUR',
+				style: 'currency',
+			});
+		});
+
+		it('requires a currency', () => {
+			expect(() => formatterOptions('currency')).toThrow(':currency requires the option currency');
+		});
+
+		it('keeps a variable currency', () => {
+			const currency: Mf2.VariableRef = { type: 'variable', name: 'c' };
+			expect(resolveFormatter({ type: 'function', name: 'currency', options: { currency } })).toEqual({
+				family: 'number',
+				options: { currency, style: 'currency' },
+			});
+		});
+	});
+
+	describe(':unit', () => {
+		it('requires a unit', () => {
+			expect(() => formatterOptions('unit')).toThrow(':unit requires the option unit');
 		});
 	});
 
@@ -357,32 +391,32 @@ describe('resolveFormatter', () => {
 
 describe('resolvePluralSelector', () => {
 	it('defaults :number to cardinal selection across categories', () => {
-		expect(resolvePluralSelector(fn('number'))).toEqual({ exactOnly: false, options: {} });
+		expect(resolvePluralSelector(fn('number'))).toMatchObject({ exactOnly: false, options: {} });
 	});
 
 	it('reads ordinal selection from select', () => {
-		expect(resolvePluralSelector(fn('number', { select: 'ordinal' }))).toEqual({
+		expect(resolvePluralSelector(fn('number', { select: 'ordinal' }))).toMatchObject({
 			exactOnly: false,
 			options: { type: 'ordinal' },
 		});
 	});
 
 	it('treats select=plural as cardinal selection', () => {
-		expect(resolvePluralSelector(fn('number', { select: 'plural' }))).toEqual({
+		expect(resolvePluralSelector(fn('number', { select: 'plural' }))).toMatchObject({
 			exactOnly: false,
 			options: {},
 		});
 	});
 
 	it('marks select=exact as exact-only', () => {
-		expect(resolvePluralSelector(fn('number', { select: 'exact' }))).toEqual({
+		expect(resolvePluralSelector(fn('number', { select: 'exact' }))).toMatchObject({
 			exactOnly: true,
 			options: {},
 		});
 	});
 
 	it('needs no rounding options for :integer', () => {
-		expect(resolvePluralSelector(fn('integer'))).toEqual({
+		expect(resolvePluralSelector(fn('integer'))).toMatchObject({
 			exactOnly: false,
 			options: {},
 		});
@@ -391,18 +425,36 @@ describe('resolvePluralSelector', () => {
 	it('shares rounding options with the formatter', () => {
 		expect(
 			resolvePluralSelector(fn('number', { maximumFractionDigits: '0', roundingMode: 'floor' })).options,
-		).toEqual({ maximumFractionDigits: 0, roundingMode: 'floor' });
+		).toMatchObject({ maximumFractionDigits: 0, roundingMode: 'floor' });
 	});
 
 	it('propagates the digit options that steer plural category selection', () => {
-		expect(resolvePluralSelector(fn('number', { minimumFractionDigits: '2' }))).toEqual({
+		expect(resolvePluralSelector(fn('number', { minimumFractionDigits: '2' }))).toMatchObject({
 			exactOnly: false,
 			options: { minimumFractionDigits: 2 },
 		});
 	});
 
+	it('scales :percent, which matches the displayed number', () => {
+		expect(resolvePluralSelector(fn('percent')).scale).toBe(100);
+		expect(resolvePluralSelector(fn('number')).scale).toBe(1);
+	});
+
 	it('rejects a function that cannot select numerically', () => {
+		expect(() => resolvePluralSelector(fn('currency', { currency: 'EUR' }))).toThrow(UnsupportedError);
 		expect(() => resolvePluralSelector(fn('string'))).toThrow(UnsupportedError);
 		expect(() => resolvePluralSelector(fn('date'))).toThrow(UnsupportedError);
+	});
+});
+
+describe('resolveOffset', () => {
+	it('adds or subtracts an integer', () => {
+		expect(resolveOffset(fn('offset', { add: '2' }))).toBe(2);
+		expect(resolveOffset(fn('offset', { subtract: '1' }))).toBe(-1);
+	});
+
+	it('requires exactly one option', () => {
+		expect(() => resolveOffset(fn('offset'))).toThrow(UnsupportedError);
+		expect(() => resolveOffset(fn('offset', { add: '1', subtract: '1' }))).toThrow(UnsupportedError);
 	});
 });

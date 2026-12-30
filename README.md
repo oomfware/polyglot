@@ -65,6 +65,14 @@ so they are formatted for the locale.
 
 the generated modules import the package for types only, so it can stay a development dependency.
 
+the standard functions are built in: `:string`, `:number`, `:integer`, `:percent`, `:currency`,
+`:unit`, `:offset`, `:date`, `:time`, and `:datetime`. their options must be literals, except
+`currency`, `unit`, `timeZone`, and `calendar`, which can also be variables:
+
+```
+total = {$amount :currency currency=$currency}
+```
+
 see the [MessageFormat 2.0 specification](https://messageformat.unicode.org) for the full message
 syntax — selectors, functions, markup, and escaping.
 

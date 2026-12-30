@@ -124,7 +124,7 @@ export { _m_welcome as "welcome" };
 
 // ===== intl/number/en_1icb3w0.ts =====
 
-import { lazy } from '../lazy.ts';
+import { lazy } from '../cache.ts';
 
 export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 	"en",
@@ -133,7 +133,7 @@ export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat(
 
 // ===== intl/plural/en_1aobjfs.ts =====
 
-import { lazy } from '../lazy.ts';
+import { lazy } from '../cache.ts';
 
 export default /* @__PURE__ */ lazy(() => new Intl.PluralRules(
 	"en",
@@ -142,11 +142,11 @@ export default /* @__PURE__ */ lazy(() => new Intl.PluralRules(
 
 // ===== intl/number/en_1aobjfs.ts =====
 
-import { lazy } from '../lazy.ts';
+import { lazy } from '../cache.ts';
 
 export default /* @__PURE__ */ lazy(() => new Intl.NumberFormat("en", {}));
 
-// ===== intl/lazy.ts =====
+// ===== intl/cache.ts =====
 
 /**
  * defer creating a value until it is first read.
@@ -164,6 +164,28 @@ export const lazy = <T>(create: () => T): { readonly value: T } => (
 		},
 	}
 );
+/**
+ * cache the values a function most recently created.
+ *
+ * @param create creates a value from string arguments
+ * @returns function that calls `create` for each distinct list of arguments not among the last 64 created
+ */
+export const memo = <A extends string[], T>(create: (...args: A) => T): ((...args: A) => T) => {
+	const cache = new Map<string, T>();
+	return (...args) => {
+		const key = args.join('|');
+		let value = cache.get(key);
+		if (value === undefined) {
+			value = create(...args);
+			// Intl accepts made-up currencies and calendars, so untrusted arguments could grow this forever.
+			if (cache.size === 64) {
+				cache.delete(cache.keys().next().value!);
+			}
+			cache.set(key, value);
+		}
+		return value;
+	};
+};
 
 // ===== _messages.ts =====
 
