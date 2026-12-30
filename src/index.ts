@@ -1,13 +1,3 @@
-import type { Open, Part, Renderers } from './markup.ts';
-
-interface Frame<T> {
-	children: T[];
-	open: Open | undefined;
-	parent: Frame<T> | undefined;
-}
-
-export type { Part as MarkupPart, Renderers as MarkupRenderers } from './markup.ts';
-
 /** the call context passed to custom functions. */
 export interface FunctionContext {
 	/** the message branch's locale. */
@@ -89,64 +79,12 @@ export type CustomValue<F> = MethodParam<F, 'format', 0> & MethodParam<F, 'selec
 export type CustomOptions<F> = NonNullable<MethodParam<F, 'format', 1>> &
 	NonNullable<MethodParam<F, 'select', 1>>;
 
+// infer `T` from return types, not `children`.
 /**
- * discard markup and concatenate the text.
+ * renders a markup element.
  *
- * @param parts parts returned by a markup message
- * @returns the concatenated text of all text parts
+ * @param children rendered content; empty for a standalone element
+ * @param options the element's options, with literal values as strings
+ * @returns the rendered element
  */
-export const partsToString = (parts: readonly Part[]): string => {
-	let out = '';
-	for (const part of parts) {
-		if (part.type === 'text') {
-			out += part.value;
-		}
-	}
-	return out;
-};
-
-/**
- * render a well-nested markup part list.
- *
- * @param parts parts returned by a markup message
- * @param renderers renderer for every element name the message uses
- * @param text lift a text run into the node type; identity by default
- * @returns the rendered top-level nodes
- * @throws TypeError when a part names an element missing from `renderers`
- */
-export const render = <T = string>(
-	parts: readonly Part[],
-	renderers: Renderers<T>,
-	// the default is valid when `T` includes `string`.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- string inhabits any `T` the default serves
-	text: (value: string) => T = (value) => value as unknown as T,
-): T[] => {
-	let frame: Frame<T> = { children: [], open: undefined, parent: undefined };
-	for (const part of parts) {
-		switch (part.type) {
-			case 'close': {
-				const { children, open, parent } = frame;
-				frame = parent!;
-				frame.children.push(
-					renderers[open!.name]({ attributes: open!.attributes, children, options: open!.options }),
-				);
-				break;
-			}
-			case 'open': {
-				frame = { children: [], open: part, parent: frame };
-				break;
-			}
-			case 'standalone': {
-				frame.children.push(
-					renderers[part.name]({ attributes: part.attributes, children: [], options: part.options }),
-				);
-				break;
-			}
-			case 'text': {
-				frame.children.push(text(part.value));
-				break;
-			}
-		}
-	}
-	return frame.children;
-};
+export type MarkupTag<T, O extends object> = (children: (string | NoInfer<T>)[], options: O) => T;

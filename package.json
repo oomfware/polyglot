@@ -18,7 +18,6 @@
 		".": "./dist/index.mjs",
 		"./compiler": "./dist/compiler.mjs",
 		"./runtime": "./dist/runtime.mjs",
-		"./runtime-markup": "./dist/runtime-markup.mjs",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {

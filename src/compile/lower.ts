@@ -202,11 +202,8 @@ export const lowerMessage = (message: Mf2.Message, warn: (warning: LowerWarning)
 				continue;
 			}
 			if (part.kind === 'close') {
-				if (Object.keys(part.options ?? {}).length > 0 || Object.keys(part.attributes ?? {}).length > 0) {
-					throw new UnsupportedError(
-						`closing markup {/${part.name}} cannot have options or attributes`,
-						part,
-					);
+				if (Object.keys(part.options ?? {}).length > 0) {
+					throw new UnsupportedError(`closing markup {/${part.name}} cannot have options`, part);
 				}
 				const top = open.pop();
 				if (top === undefined) {

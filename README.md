@@ -94,6 +94,29 @@ setLocale(() => storage.getStore() ?? baseLocale);
 storage.run('fr', () => render(request));
 ```
 
+## markup
+
+elements in a message become renderers the call must provide, typed by the element's name and
+options. they receive their rendered children, and the message returns a list of strings and
+rendered elements.
+
+```
+docs = Read {#link to=$url}the {#strong}docs{/strong}{/link}.
+```
+
+```tsx
+m['docs'](
+	{ url: '/docs' },
+	{
+		link: (children, { to }) => <a href={to}>{children}</a>,
+		strong: (children) => <strong>{children}</strong>,
+	},
+);
+```
+
+translations may leave out elements, but can't add elements or change their options. attributes such
+as `@track` are comments and aren't passed to renderers.
+
 ## CLI
 
 ```

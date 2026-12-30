@@ -28,7 +28,6 @@ class ModuleImports {
 	readonly #lines: string[] = [];
 	readonly #types = new Set<string>();
 	usesLocale = false;
-	usesMarkup = false;
 
 	constructor({ functions, prefix }: { functions: string | undefined; prefix: string }) {
 		this.#prefix = prefix;
@@ -50,6 +49,11 @@ class ModuleImports {
 		const alias = `_f${this.#functionNames.size}`;
 		this.#functionNames.set(fn.name, alias);
 		return alias;
+	}
+
+	useTagType(): string {
+		this.#types.add('MarkupTag');
+		return 'MarkupTag';
 	}
 
 	useCustomType(helper: 'CustomOptions' | 'CustomValue', fn: Mf2.FunctionRef): string {
@@ -79,18 +83,11 @@ class ModuleImports {
 	}
 
 	render(): string {
-		const types = [
-			...this.#types,
-			...(this.#contexts.size > 0 ? ['FunctionContext'] : []),
-			...(this.usesMarkup ? ['MarkupPart'] : []),
-		].toSorted();
+		const types = [...this.#types, ...(this.#contexts.size > 0 ? ['FunctionContext'] : [])].toSorted();
 		const clause = this.usesLocale ? '{ getLocale, type MessageOptions }' : 'type { MessageOptions }';
 		const lines = [`import ${clause} from ${quote(`${this.#prefix}runtime.ts`)};`, ...this.#lines];
 		if (types.length > 0) {
 			lines.push(`import type { ${types.join(', ')} } from '@oomfware/polyglot';`);
-		}
-		if (this.usesMarkup) {
-			lines.push(`import * as markup from '@oomfware/polyglot/runtime-markup';`);
 		}
 		if (this.#functionNames.size > 0) {
 			// MF2 names like `ns:fn` need string export names.
@@ -115,8 +112,8 @@ class ModuleImports {
 interface Context {
 	imports: ModuleImports;
 	locale: string;
-	/** whether the message returns markup parts instead of a string. */
-	parts: boolean;
+	/** whether the message returns a list of strings and rendered elements instead of a string. */
+	markup: boolean;
 	registry: IntlRegistry;
 }
 
@@ -207,14 +204,14 @@ const printItems = (nodes: PatternNode[], ctx: Context): string[] => {
 	let run: StringNode[] = [];
 	const flush = (): void => {
 		if (run.length > 0) {
-			items.push(`markup.text(${printString(run, ctx)})`);
+			items.push(printString(run, ctx));
 			run = [];
 		}
 	};
 	for (const node of nodes) {
 		if (node.type === 'tag') {
 			flush();
-			items.push(...printTag(node, ctx));
+			items.push(printTag(node, ctx));
 		} else {
 			run.push(node);
 		}
@@ -223,27 +220,15 @@ const printItems = (nodes: PatternNode[], ctx: Context): string[] => {
 	return items;
 };
 
-const printRecord = (entries: [name: string, value: Mf2.Literal | Mf2.VariableRef | true][]): string =>
-	entries.length === 0
-		? ''
-		: `{ ${entries.map(([name, value]) => `${propertyKey(name)}: ${value === true ? 'true' : printArg(value, 'string')}`).join(', ')} }`;
-
-// omit trailing empty arguments so constructors use their shared default.
-const printTag = ({ children, options, part }: TagNode, ctx: Context): string[] => {
-	const args = [JSON.stringify(part.name)];
-	const optionsCode = printRecord(options);
-	const attributes = printRecord(Object.entries(part.attributes ?? {}));
-	if (attributes !== '') {
-		args.push(optionsCode === '' ? '{}' : optionsCode, attributes);
-	} else if (optionsCode !== '') {
-		args.push(optionsCode);
-	}
-	const opener = `markup.${part.kind}(${args.join(', ')})`;
-	return part.kind === 'standalone' ? [opener] : [opener, ...printItems(children, ctx), 'markup.close()'];
+const printTag = ({ children, options, part }: TagNode, ctx: Context): string => {
+	const key = propertyKey(part.name);
+	const callee = key === part.name ? `_t.${key}` : `_t[${key}]`;
+	const entries = options.map(([name, arg]) => `${propertyKey(name)}: ${printArg(arg, 'string')}`);
+	return `${callee}([${printItems(children, ctx).join(', ')}], { ${entries.join(', ')} })`;
 };
 
 const printReturn = (nodes: PatternNode[], ctx: Context): string =>
-	ctx.parts
+	ctx.markup
 		? `return [${printItems(nodes, ctx).join(', ')}];`
 		: `return ${printString(
 				nodes.filter((node) => node.type !== 'tag'),
@@ -381,6 +366,33 @@ const inputTypes = ({ inputs, stringKeys }: LoweredMessage, imports: ModuleImpor
 	return result;
 };
 
+// options missing from some uses of an element are optional.
+const requiredOptions = (nodes: TagNode[]): Set<string> => {
+	const names = nodes.map(({ options }) => new Set(options.map(([name]) => name)));
+	return names.reduce((common, own) => common.intersection(own));
+};
+
+const tagTypes = (
+	tags: LoweredMessage['tags'],
+	inputs: Map<string, string>,
+	imports: ModuleImports,
+): string => {
+	const entries = Array.from(tags, ([tag, nodes]) => {
+		const required = requiredOptions(nodes);
+		const options = new Map<string, Set<string>>();
+		for (const [name, arg] of nodes.flatMap((node) => node.options)) {
+			const types = options.get(name) ?? new Set<string>();
+			options.set(name, types.add(arg.type === 'variable' ? inputs.get(arg.name)! : 'string'));
+		}
+		const fields = Array.from(
+			options,
+			([name, types]) => `${propertyKey(name)}${required.has(name) ? '' : '?'}: ${[...types].join(' | ')}`,
+		);
+		return `${propertyKey(tag)}: ${imports.useTagType()}<T, { ${fields.join('; ')} }>`;
+	});
+	return `{ ${entries.join('; ')} }`;
+};
+
 // #endregion
 
 // #region base locale checks
@@ -403,15 +415,32 @@ const checkAgainstBase = (
 			});
 		}
 	}
-	for (const [name, [{ part }]] of message.tags) {
-		if (base.tags.size === 0) {
-			throw new UnsupportedError(`markup is absent from the base locale ${baseLocale}`, part);
-		}
-		if (!base.tags.has(name)) {
+	for (const [name, nodes] of message.tags) {
+		const known = base.tags.get(name);
+		if (known === undefined) {
 			throw new UnsupportedError(
 				`markup element {#${name}} is absent from the base locale ${baseLocale}`,
-				part,
+				nodes[0].part,
 			);
+		}
+		const allowed = new Set(known.flatMap(({ options }) => options.map(([option]) => option)));
+		const required = requiredOptions(known);
+		for (const { options, part } of nodes) {
+			const own = new Set(options.map(([option]) => option));
+			const [extra] = own.difference(allowed);
+			if (extra !== undefined) {
+				throw new UnsupportedError(
+					`option ${extra} of {#${name}} is absent from the base locale ${baseLocale}`,
+					part,
+				);
+			}
+			const [missing] = required.difference(own);
+			if (missing !== undefined) {
+				throw new UnsupportedError(
+					`{#${name}} is missing the option ${missing} it has in the base locale ${baseLocale}`,
+					part,
+				);
+			}
 		}
 	}
 	for (const [name, keys] of message.stringKeys) {
@@ -568,10 +597,10 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		.map(([locale, sourced]) => lowerIn(locale, sourced, loweredBase.lowered));
 
 	const imports = new ModuleImports({ functions, prefix: rootPrefix(path) });
-	const parts = loweredBase.lowered.tags.size > 0;
-	imports.usesMarkup = parts;
+	const { tags } = loweredBase.lowered;
+	const markup = tags.size > 0;
 	const bodyOf = ({ lowered, scope }: { lowered: LoweredMessage; scope: MessageScope }): string =>
-		inMessage(scope, () => printBody(lowered, { imports, locale: scope.locale, parts, registry }));
+		inMessage(scope, () => printBody(lowered, { imports, locale: scope.locale, markup, registry }));
 
 	// a locale without its own translation shares the branch of the locale it falls back to.
 	const covered = Map.groupBy(locales, (locale) => nearestLocale(locale, messages));
@@ -585,19 +614,22 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		body = `switch (options?.locale ?? getLocale()) { ${branches.join(' ')} } ${body}`;
 	}
 
-	const inputs = [...inMessage(loweredBase.scope, () => inputTypes(loweredBase.lowered, imports))];
+	const inputs = inMessage(loweredBase.scope, () => inputTypes(loweredBase.lowered, imports));
 	const params: string[] = [];
-	if (inputs.length > 0) {
+	if (inputs.size > 0) {
 		// input aliases become bindings that minifiers can rename.
-		const bindings = inputs.map(([key]) => `${propertyKey(key)}: ${inputBinding(key)}`);
-		const types = inputs.map(([key, type]) => `${propertyKey(key)}: ${type}`);
+		const bindings = Array.from(inputs.keys(), (key) => `${propertyKey(key)}: ${inputBinding(key)}`);
+		const types = Array.from(inputs, ([key, type]) => `${propertyKey(key)}: ${type}`);
 		params.push(`{ ${bindings.join(', ')} }: { ${types.join('; ')} }`);
+	}
+	if (markup) {
+		params.push(`_t: ${tagTypes(tags, inputs, imports)}`);
 	}
 	params.push('options?: MessageOptions');
 
 	const name = localName(path);
-	const returnType = parts ? 'MarkupPart[]' : 'string';
-	const fn = `const ${name} = (${params.join(', ')}): ${returnType} => { ${body} };`;
+	const signature = markup ? `<T>(${params.join(', ')}): (string | T)[]` : `(${params.join(', ')}): string`;
+	const fn = `const ${name} = ${signature} => { ${body} };`;
 	const exported = `export { ${name} as ${JSON.stringify(dottedKey(path))} };`;
 	return { content: format(`${imports.render()} ${fn} ${exported}`), warnings };
 };

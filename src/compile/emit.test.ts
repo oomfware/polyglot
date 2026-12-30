@@ -218,7 +218,7 @@ describe('rejections', () => {
 
 	it('rejects markup in a translation when the base locale has none', () => {
 		expect(() => compileLocales({ en: 'Click here', fr: 'Cliquez {#link}ici{/link}' })).toThrow(
-			'markup is absent from the base locale en',
+			'markup element {#link} is absent from the base locale en',
 		);
 	});
 
@@ -226,6 +226,17 @@ describe('rejections', () => {
 		expect(() => compileLocales({ en: 'Read {#link}docs{/link}', fr: 'Lisez {#bold}la doc{/bold}' })).toThrow(
 			/\{#bold\}/,
 		);
+	});
+
+	it('rejects a translation element whose options differ from the base locale', () => {
+		const en = '{#link to=a}x{/link}';
+		expect(() => compileLocales({ en, fr: '{#link}x{/link}' })).toThrow(
+			'{#link} is missing the option to it has in the base locale en',
+		);
+		expect(() => compileLocales({ en, fr: '{#link to=a rel=b}x{/link}' })).toThrow(
+			'option rel of {#link} is absent from the base locale en',
+		);
+		expect(() => compileLocales({ en: `${en}{#link}y{/link}`, fr: '{#link}x{/link}' })).not.toThrow();
 	});
 
 	it('rejects a translation variable absent from the base locale', () => {
@@ -250,7 +261,7 @@ describe('rejections', () => {
 		['an unmatched closer', 'x{/b}', '{/b} has no matching {#b}'],
 		['a mismatched closer', '{#b}x{/i}', '{/i} cannot close {#b}'],
 		['an unclosed opener', '{#b}x', '{#b} is never closed'],
-		['closer options', '{#b}x{/b foo=bar}', 'closing markup {/b} cannot have options or attributes'],
+		['closer options', '{#b}x{/b foo=bar}', 'closing markup {/b} cannot have options'],
 	])('rejects %s', (_name, source, message) => {
 		expect(() => compileOne(source)).toThrow(message);
 	});

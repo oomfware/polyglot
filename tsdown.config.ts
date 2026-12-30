@@ -6,7 +6,6 @@ export default defineConfig({
 		compiler: 'src/compiler.ts',
 		index: 'src/index.ts',
 		runtime: 'src/runtime.ts',
-		'runtime-markup': 'src/markup.ts',
 	},
 	exports: { exclude: ['cli'] },
 	dts: {

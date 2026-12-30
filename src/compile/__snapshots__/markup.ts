@@ -2,200 +2,139 @@
 
 // ===== messages/count.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
 import _i0 from '../intl/plural/fr_uwkorv.ts';
 import _i1 from '../intl/number/fr_uwkorv.ts';
 import _i2 from '../intl/plural/en_1aobjfs.ts';
 import _i3 from '../intl/number/en_1aobjfs.ts';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_count = ({ n: _v_n }: { n: number }, options?: MessageOptions): MarkupPart[] => {
+const _m_count = <T>(
+	{ n: _v_n }: { n: number },
+	_t: { b: MarkupTag<T, {}> },
+	options?: MessageOptions
+): (string | T)[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
 			const _p0 = _i0.value.select(Math.round(_v_n));
 			if (_p0 === "one") {
 				return [
-					markup.open("b"),
-					markup.text(`${_i1.value.format(Math.round(_v_n))}`),
-					markup.close(),
-					markup.text(" nouvel élément")
+					_t.b([`${_i1.value.format(Math.round(_v_n))}`], {}),
+					" nouvel élément"
 				];
 			}
 			return [
-				markup.open("b"),
-				markup.text(`${_i1.value.format(Math.round(_v_n))}`),
-				markup.close(),
-				markup.text(" nouveaux éléments")
+				_t.b([`${_i1.value.format(Math.round(_v_n))}`], {}),
+				" nouveaux éléments"
 			];
 		}
 	}
 	const _p0 = _i2.value.select(Math.round(_v_n));
 	if (_p0 === "one") {
-		return [
-			markup.open("b"),
-			markup.text(`${_i3.value.format(Math.round(_v_n))}`),
-			markup.close(),
-			markup.text(" new item")
-		];
+		return [_t.b([`${_i3.value.format(Math.round(_v_n))}`], {}), " new item"];
 	}
-	return [
-		markup.open("b"),
-		markup.text(`${_i3.value.format(Math.round(_v_n))}`),
-		markup.close(),
-		markup.text(" new items")
-	];
+	return [_t.b([`${_i3.value.format(Math.round(_v_n))}`], {}), " new items"];
 };
 export { _m_count as "count" };
 
 // ===== messages/cta.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_cta = (options?: MessageOptions): MarkupPart[] => {
+const _m_cta = <T>(_t: { link: MarkupTag<T, {}> }, options?: MessageOptions): (string | T)[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
-			return [
-				markup.text("Cliquez "),
-				markup.open("link"),
-				markup.text("ici"),
-				markup.close(),
-				markup.text(" pour continuer.")
-			];
+			return ["Cliquez ", _t.link(["ici"], {}), " pour continuer."];
 		}
 	}
-	return [
-		markup.text("Click "),
-		markup.open("link"),
-		markup.text("here"),
-		markup.close(),
-		markup.text(" to continue.")
-	];
+	return ["Click ", _t.link(["here"], {}), " to continue."];
 };
 export { _m_cta as "cta" };
 
 // ===== messages/docs.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_docs = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
+const _m_docs = <T>(
+	{ url: _v_url }: { url: string },
+	_t: { link: MarkupTag<T, { to: string }>; strong: MarkupTag<T, {}> },
+	options?: MessageOptions
+): (string | T)[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
 			return [
-				markup.text("Lisez "),
-				markup.open("link", { to: _v_url }, { track: true }),
-				markup.open("strong"),
-				markup.text("la doc"),
-				markup.close(),
-				markup.close(),
-				markup.text(".")
+				"Lisez ",
+				_t.link([_t.strong(["la doc"], {})], { to: _v_url }),
+				"."
 			];
 		}
 	}
-	return [
-		markup.text("Read "),
-		markup.open("link", { to: _v_url }, { track: true }),
-		markup.open("strong"),
-		markup.text("the docs"),
-		markup.close(),
-		markup.close(),
-		markup.text(".")
-	];
+	return ["Read ", _t.link([_t.strong(["the docs"], {})], { to: _v_url }), "."];
 };
 export { _m_docs as "docs" };
 
 // ===== messages/notice.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_notice = (options?: MessageOptions): MarkupPart[] => {
+const _m_notice = <T>(_t: { br: MarkupTag<T, {}> }, options?: MessageOptions): (string | T)[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
-			return [
-				markup.text("Attention"),
-				markup.standalone("br"),
-				markup.text("à suivre.")
-			];
+			return ["Attention", _t.br([], {}), "à suivre."];
 		}
 	}
-	return [
-		markup.text("Heads up"),
-		markup.standalone("br"),
-		markup.text("stay tuned.")
-	];
+	return ["Heads up", _t.br([], {}), "stay tuned."];
 };
 export { _m_notice as "notice" };
 
 // ===== messages/profile.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import type { MessageOptions } from '../runtime.ts';
 
-const _m_profile = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
-	return [
-		markup.text("Visit "),
-		markup.open("link", { to: _v_url }),
-		markup.text("the profile"),
-		markup.close(),
-		markup.text(".")
-	];
+const _m_profile = <T>(
+	{ url: _v_url }: { url: string },
+	_t: { link: MarkupTag<T, { to: string }> },
+	options?: MessageOptions
+): (string | T)[] => {
+	return ["Visit ", _t.link(["the profile"], { to: _v_url }), "."];
 };
 export { _m_profile as "profile" };
 
 // ===== messages/tour.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_tour = (options?: MessageOptions): MarkupPart[] => {
+const _m_tour = <T>(_t: { link: MarkupTag<T, {}> }, options?: MessageOptions): (string | T)[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
-			return [markup.text("Faites la visite guidée.")];
+			return ["Faites la visite guidée."];
 		}
 	}
-	return [
-		markup.text("Take "),
-		markup.open("link"),
-		markup.text("the tour"),
-		markup.close(),
-		markup.text(".")
-	];
+	return ["Take ", _t.link(["the tour"], {}), "."];
 };
 export { _m_tour as "tour" };
 
 // ===== messages/update.ts =====
 
-import * as markup from '@oomfware/polyglot/runtime-markup';
-import type { MarkupPart } from '@oomfware/polyglot';
+import type { MarkupTag } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_update = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
+const _m_update = <T>(
+	{ url: _v_url }: { url: string },
+	_t: { link: MarkupTag<T, { to: string }> },
+	options?: MessageOptions
+): (string | T)[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
-			return [
-				markup.text("Voir "),
-				markup.open("link", { to: _v_url }),
-				markup.text("les nouveautés"),
-				markup.close(),
-				markup.text(".")
-			];
+			return ["Voir ", _t.link(["les nouveautés"], { to: _v_url }), "."];
 		}
 	}
-	return [
-		markup.text("See "),
-		markup.open("link", { to: _v_url }),
-		markup.text("what changed"),
-		markup.close(),
-		markup.text(".")
-	];
+	return ["See ", _t.link(["what changed"], { to: _v_url }), "."];
 };
 export { _m_update as "update" };
 

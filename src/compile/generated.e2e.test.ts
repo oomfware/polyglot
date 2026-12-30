@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { SourceFile } from '../diagnostic.ts';
-import { type MarkupPart, partsToString, render } from '../index.ts';
 
 import { compile } from './emit.ts';
 
@@ -16,10 +15,9 @@ const fixture = (path: string): SourceFile => ({
 });
 
 const runtimePath = fileURLToPath(new URL('../runtime.ts', import.meta.url));
-const markupPath = fileURLToPath(new URL('../markup.ts', import.meta.url));
 
 interface Generated {
-	m: Record<string, (inputs?: unknown, options?: unknown) => string>;
+	m: Record<string, (...args: unknown[]) => string>;
 	getLocale: () => string;
 	matchLocale: (requested: readonly string[]) => string | undefined;
 	setLocale: (locale: string | (() => string)) => void;
@@ -35,13 +33,7 @@ const buildAndImport = async (
 	for (const file of compile({ baseLocale: 'en', functions, resources }).files) {
 		const target = join(outDir, file.path);
 		mkdirSync(dirname(target), { recursive: true });
-		// replace the longer specifier first because the shorter one is its prefix.
-		writeFileSync(
-			target,
-			file.content
-				.replaceAll('@oomfware/polyglot/runtime-markup', markupPath)
-				.replaceAll('@oomfware/polyglot/runtime', runtimePath),
-		);
+		writeFileSync(target, file.content.replaceAll('@oomfware/polyglot/runtime', runtimePath));
 	}
 	return await import(pathToFileURL(join(outDir, 'index.ts')).href);
 };
@@ -182,7 +174,7 @@ describe('hostile names', () => {
 	it('generates valid modules for reserved words, clashing names, and non-identifier variables', () => {
 		expect(m['default']({ 'first-name': 'a', first_name: 'b', 'user.name': 'c' })).toBe('a b c');
 		expect(m['LOCALE']()).toBe('locale');
-		expect(partsToString(m['markup']() as unknown as MarkupPart[])).toBe('bold');
+		expect(m['markup']({ b: String })).toEqual(['bold']);
 		expect(m["it's"]()).toBe('quoted');
 		expect(m['con']()).toBe('device');
 	});
@@ -413,56 +405,50 @@ describe('default function formatting', () => {
 
 describe('markup output', () => {
 	let m: Generated['m'];
-	let setLocale: Generated['setLocale'];
 
 	beforeAll(async () => {
-		({ m, setLocale } = await buildAndImport('.e2e-tmp-markup', [
-			fixture('markup/en.poly'),
-			fixture('markup/fr.poly'),
-		]));
-		setLocale('en');
+		({ m } = await buildAndImport('.e2e-tmp-markup', [fixture('markup/en.poly'), fixture('markup/fr.poly')]));
 	});
 
 	afterAll(() => {
 		cleanup('.e2e-tmp-markup');
 	});
 
-	const parts = (key: string, inputs?: unknown): MarkupPart[] => m[key](inputs) as unknown as MarkupPart[];
-	const concat = (children: string[]): string => children.join('');
+	type Tag = (children: string[], options: Record<string, string>) => string;
+	const wrap =
+		(name: string): Tag =>
+		(children) =>
+			`<${name}>${children.join('')}</${name}>`;
+	const link: Tag = (children, { to }) => `<a href="${to}">${children.join('')}</a>`;
 
-	it('projects to plain text via partsToString, dropping wrappers', () => {
-		expect(partsToString(parts('cta'))).toBe('Click here to continue.');
-		expect(partsToString(parts('notice'))).toBe('Heads upstay tuned.');
+	it('returns text and rendered elements in order', () => {
+		expect(m['cta']({ link: wrap('a') })).toEqual(['Click ', '<a>here</a>', ' to continue.']);
 	});
 
-	it('folds parts into a string target via render', () => {
-		const html = render(parts('cta'), { link: ({ children }) => `<a>${concat(children)}</a>` });
-		expect(concat(html)).toBe('Click <a>here</a> to continue.');
+	it('renders standalone elements without children', () => {
+		const br = (...args: unknown[]): unknown => args;
+		expect(m['notice']({ br })).toEqual(['Heads up', [[], {}], 'stay tuned.']);
 	});
 
-	it('reconstructs nested markup and hands options/attributes to renderers', () => {
-		const html = render(parts('docs', { url: '/docs' }), {
-			link: ({ attributes, children, options }) =>
-				`<a href="${String(options.to)}" data-track="${attributes.track === true}">${concat(children)}</a>`,
-			strong: ({ children }) => `<strong>${concat(children)}</strong>`,
-		});
-		expect(concat(html)).toBe('Read <a href="/docs" data-track="true"><strong>the docs</strong></a>.');
+	it('renders nested elements inside out and passes options', () => {
+		expect(m['docs']({ url: '/docs' }, { link, strong: wrap('b') })).toEqual([
+			'Read ',
+			'<a href="/docs"><b>the docs</b></a>',
+			'.',
+		]);
 	});
 
 	it('passes a local markup option through as its input value', () => {
-		const html = render(parts('profile', { url: '/profile' }), {
-			link: ({ children, options }) => `<a href="${String(options.to)}">${concat(children)}</a>`,
-		});
-		expect(concat(html)).toBe('Visit <a href="/profile">the profile</a>.');
+		expect(m['profile']({ url: '/profile' }, { link })).toEqual([
+			'Visit ',
+			'<a href="/profile">the profile</a>',
+			'.',
+		]);
 	});
 
 	it('switches markup locales and renders select leaves', () => {
-		setLocale('fr');
-		expect(partsToString(parts('cta'))).toBe('Cliquez ici pour continuer.');
-		const one = render(parts('count', { n: 1 }), { b: ({ children }) => `*${concat(children)}*` });
-		expect(concat(one)).toBe('*1* nouvel élément');
-		setLocale('en');
-		const many = render(parts('count', { n: 5 }), { b: ({ children }) => `*${concat(children)}*` });
-		expect(concat(many)).toBe('*5* new items');
+		const tags = { b: wrap('b') };
+		expect(m['count']({ n: 1 }, tags, { locale: 'fr' })).toEqual(['<b>1</b>', ' nouvel élément']);
+		expect(m['count']({ n: 5 }, tags)).toEqual(['<b>5</b>', ' new items']);
 	});
 });
