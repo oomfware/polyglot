@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,8 +20,9 @@ const markupPath = fileURLToPath(new URL('../markup.ts', import.meta.url));
 
 interface Generated {
 	m: Record<string, (inputs?: unknown, options?: unknown) => string>;
-	resolveLocale: (locale: string) => string;
-	setLocale: (locale: string) => void;
+	getLocale: () => string;
+	matchLocale: (requested: readonly string[]) => string | undefined;
+	setLocale: (locale: string | (() => string)) => void;
 }
 
 const buildAndImport = async (
@@ -110,12 +112,30 @@ describe('locale resolution', () => {
 	});
 
 	it('drops trailing subtags until a locale matches', () => {
-		const { resolveLocale } = generated;
-		expect(resolveLocale('fr-CA')).toBe('fr');
-		expect(resolveLocale('FR-ca')).toBe('fr');
-		expect(resolveLocale('zh-Hant-TW')).toBe('zh-Hant');
-		expect(resolveLocale('zh')).toBe('en');
-		expect(resolveLocale('not a tag')).toBe('en');
+		const { matchLocale } = generated;
+		expect(matchLocale(['fr-CA'])).toBe('fr');
+		expect(matchLocale(['FR-ca'])).toBe('fr');
+		expect(matchLocale(['zh-Hant-TW'])).toBe('zh-Hant');
+	});
+
+	it('tries requested locales in order, skipping invalid tags', () => {
+		const { matchLocale } = generated;
+		expect(matchLocale(['*', 'de', 'fr-CA', 'en'])).toBe('fr');
+		expect(matchLocale(['zh', 'not a tag'])).toBeUndefined();
+		expect(matchLocale([])).toBeUndefined();
+	});
+
+	it('looks up the locale of each message through a function', async () => {
+		const { getLocale, m, setLocale } = generated;
+		const storage = new AsyncLocalStorage<string>();
+		setLocale(() => storage.getStore() ?? 'en');
+		const request = (locale: string): Promise<string> =>
+			storage.run(locale, async () => {
+				await Promise.resolve();
+				return m['m']();
+			});
+		expect(await Promise.all([request('fr'), request('zh-Hant')])).toEqual(['bonjour', '你好']);
+		expect(getLocale()).toBe('en');
 	});
 
 	it('falls back to a parent locale before the base locale', async () => {
@@ -129,15 +149,6 @@ describe('locale resolution', () => {
 		expect([m['a'](), m['b'](), m['c']()]).toEqual(['olá', 'falou', 'yes']);
 		setLocale('pt');
 		expect([m['a'](), m['b'](), m['c']()]).toEqual(['olá', 'tchau', 'yes']);
-	});
-
-	it('resolves per-call overrides the same way as setLocale', () => {
-		const { m, setLocale } = generated;
-		setLocale('en');
-		expect(m['m'](undefined, { locale: 'fr-CA' })).toBe('bonjour');
-		setLocale('fr-CA');
-		expect(m['m']()).toBe('bonjour');
-		setLocale('en');
 	});
 });
 

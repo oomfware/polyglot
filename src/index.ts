@@ -68,12 +68,6 @@ export type CustomValue<F> = MethodParam<F, 'format', 0> & MethodParam<F, 'selec
 export type CustomOptions<F> = NonNullable<MethodParam<F, 'format', 1>> &
 	NonNullable<MethodParam<F, 'select', 1>>;
 
-/** per-call options accepted by every generated message function. */
-export interface MessageOptions {
-	/** locale for this call instead of the active locale set by `setLocale`. */
-	locale?: string;
-}
-
 /**
  * discard markup and concatenate the text.
  *

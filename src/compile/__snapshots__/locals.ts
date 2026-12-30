@@ -3,7 +3,7 @@
 // ===== messages/balance.ts =====
 
 import _i0 from '../intl/number/en_1xkjpa5.ts';
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_balance = (
 	{ amount: _v_amount }: { amount: number },
@@ -18,7 +18,7 @@ export { _m_balance as "balance" };
 
 import _i0 from '../intl/plural/en_17x3ue6.ts';
 import _i1 from '../intl/number/en_1a0wu7q.ts';
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_basket = (
 	{ count: _v_count }: { count: number },
@@ -37,7 +37,7 @@ export { _m_basket as "basket" };
 
 // ===== messages/greeting.ts =====
 
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_greeting = (
 	{ name: _v_name }: { name: string },
@@ -51,7 +51,7 @@ export { _m_greeting as "greeting" };
 
 import _i0 from '../intl/plural/en_1c6491l.ts';
 import _i1 from '../intl/number/en_1ur2qpd.ts';
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_likes = (
 	{ count: _v_count }: { count: number },
@@ -69,7 +69,7 @@ export { _m_likes as "likes" };
 // ===== messages/pending.ts =====
 
 import _i0 from '../intl/number/en_1xkjpa5.ts';
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_pending = (
 	{ amount: _v_amount }: { amount: number },
@@ -83,7 +83,7 @@ export { _m_pending as "pending" };
 
 import _i0 from '../intl/plural/en_1c6491l.ts';
 import _i1 from '../intl/number/en_1a0wu7q.ts';
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_requests = (
 	{ count: _v_count }: { count: number },
@@ -107,7 +107,7 @@ export { _m_requests as "requests" };
 
 import _i0 from '../intl/number/en_1xkjpa5.ts';
 import _i1 from '../intl/number/en_1ur2qpd.ts';
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_rounded = (
 	{ value: _v_value }: { value: number },
@@ -119,7 +119,7 @@ export { _m_rounded as "rounded" };
 
 // ===== messages/welcome.ts =====
 
-import type { MessageOptions } from '@oomfware/polyglot';
+import { type MessageOptions } from '../runtime.ts';
 
 const _m_welcome = (
 	{ name: _v_name }: { name: string },
@@ -191,58 +191,57 @@ export * as m from './_messages.ts';
 
 // ===== runtime.ts =====
 
+/** a locale provided by the compiled resources. */
 export type Locale = "en";
-/** the fallback locale, used when no available locale matches. */
+
+/** per-call options accepted by every message function. */
+export interface MessageOptions {
+	/** locale for this call instead of the active one. */
+	locale?: Locale;
+}
+/** the locale whose messages the others fall back to. */
 export const baseLocale: Locale = "en";
-/** locales provided by compiled resources. */
+/** locales provided by the compiled resources. */
 export const availableLocales: readonly Locale[] = ["en"];
-/** the active locale; set with `setLocale`. */
-export let LOCALE: Locale = baseLocale;
+let lookup = (): Locale => baseLocale;
 /**
- * match a requested locale to an available one, dropping trailing subtags until one matches.
- * falls back to the base locale when none matches or the tag is invalid.
+ * get the active locale.
  *
- * @param locale requested BCP 47 locale tag
- * @returns the matching available locale, or `baseLocale`
+ * @returns the locale messages format in; `baseLocale` until `setLocale` is called
  */
-export const resolveLocale = (locale: string): Locale => {
-	const exact = availableLocales.find((available) => available === locale);
-	if (exact !== undefined) {
-		return exact;
-	}
-	let tag: string;
-	try {
-		tag = Intl.getCanonicalLocales(locale)[0] ?? baseLocale;
-	} catch {
-		return baseLocale;
-	}
-	for (;;) {
-		const match = availableLocales.find((available) => available === tag);
-		if (match !== undefined) {
-			return match;
-		}
-		const cut = tag.lastIndexOf('-');
-		if (cut === -1) {
-			return baseLocale;
-		}
-		tag = tag.slice(0, cut);
-	}
+export const getLocale = (): Locale => lookup();
+/**
+ * set the active locale.
+ *
+ * @param locale the locale, or a function called for the locale of every message, e.g. to read it from an
+ *   `AsyncLocalStorage` when requests are handled concurrently
+ */
+export const setLocale = (locale: Locale | (() => Locale)): void => {
+	lookup = typeof locale === 'function' ? locale : () => locale;
 };
 /**
- * set the active locale, resolved with `resolveLocale`.
+ * find the first requested locale that is available, dropping trailing subtags of each until one matches.
  *
- * @param locale requested BCP 47 locale tag
+ * @param requested BCP 47 tags in order of preference, e.g. `navigator.languages`; invalid tags are skipped
+ * @returns the matching available locale, or `undefined` when there is none
  */
-export const setLocale = (locale: string): void => {
-	LOCALE = resolveLocale(locale);
+export const matchLocale = (requested: readonly string[]): Locale | undefined => {
+	for (const request of requested) {
+		let tag: string | undefined;
+		try {
+			tag = Intl.getCanonicalLocales(request)[0];
+		} catch {
+			continue;
+		} while (tag) {
+			const match = availableLocales.find((available) => available === tag);
+			if (match !== undefined) {
+				return match;
+			}
+			tag = tag.slice(0, Math.max(tag.lastIndexOf('-'), 0));
+		}
+	}
+	return undefined;
 };
-/**
- * resolve the locale a message call formats in: the per-call override, or the active locale.
- *
- * @param options per-call options
- * @returns the resolved locale
- */
-export const localeOf = (options: { locale?: string } | undefined): Locale => options?.locale === undefined ? LOCALE : resolveLocale(options.locale);
 
 // ===== index.ts =====
 

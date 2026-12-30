@@ -66,6 +66,33 @@ so they are formatted for the locale.
 see the [MessageFormat 2.0 specification](https://messageformat.unicode.org) for the full message
 syntax — selectors, functions, markup, and escaping.
 
+## locales
+
+messages format in the active locale, which starts as the base locale. a message missing from a
+locale falls back to its parent locale (`pt-BR` to `pt`), then to the base locale.
+
+```ts
+import { baseLocale, matchLocale, setLocale } from './polyglot/runtime.ts';
+
+setLocale(matchLocale(navigator.languages) ?? baseLocale);
+
+m['greeting'](undefined, { locale: 'fr' }); // override it for one call
+```
+
+`setLocale` changes the locale for the whole process. on a server, pass a function that looks up the
+locale of the current request instead:
+
+```ts
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+import { baseLocale, type Locale, setLocale } from './polyglot/runtime.ts';
+
+const storage = new AsyncLocalStorage<Locale>();
+setLocale(() => storage.getStore() ?? baseLocale);
+
+storage.run('fr', () => render(request));
+```
+
 ## CLI
 
 ```

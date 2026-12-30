@@ -71,7 +71,7 @@ class ModuleImports {
 	readonly #functionNames = new Map<string, string>();
 	readonly #names = new Map<string, string>();
 	readonly #lines: string[] = [];
-	readonly #types = new Set(['MessageOptions']);
+	readonly #types = new Set<string>();
 	usesLocale = false;
 	usesMarkup = false;
 
@@ -129,12 +129,16 @@ class ModuleImports {
 			...(this.#contexts.size > 0 ? ['FunctionContext'] : []),
 			...(this.usesMarkup ? ['MarkupPart'] : []),
 		].toSorted();
-		const lines = [`import type { ${types.join(', ')} } from '@oomfware/polyglot';`, ...this.#lines];
+		const runtime = [...(this.usesLocale ? ['getLocale'] : []), 'type MessageOptions'];
+		const lines = [
+			`import { ${runtime.join(', ')} } from ${quote(`${this.#prefix}runtime.ts`)};`,
+			...this.#lines,
+		];
+		if (types.length > 0) {
+			lines.push(`import type { ${types.join(', ')} } from '@oomfware/polyglot';`);
+		}
 		if (this.usesMarkup) {
 			lines.push(`import * as markup from '@oomfware/polyglot/runtime-markup';`);
-		}
-		if (this.usesLocale) {
-			lines.push(`import { localeOf } from ${quote(`${this.#prefix}runtime.ts`)};`);
 		}
 		if (this.#functionNames.size > 0) {
 			// MF2 names like `ns:fn` need string export names.
@@ -924,7 +928,7 @@ export const inMessage = <T>(scope: MessageScope, step: () => T): T => {
 	}
 };
 
-// drop trailing subtags until a locale has the message, matching how `resolveLocale` picks a locale.
+// drop trailing subtags until a locale has the message, matching how `matchLocale` picks a locale.
 const nearestLocale = (locale: string, messages: Map<string, SourcedMessage>): string | undefined => {
 	let tag = locale;
 	while (!messages.has(tag)) {
@@ -1084,7 +1088,7 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		body = baseBody;
 	} else {
 		imports.usesLocale = true;
-		body = `switch (localeOf(options)) { ${branches.join(' ')} } ${baseBody}`;
+		body = `switch (options?.locale ?? getLocale()) { ${branches.join(' ')} } ${baseBody}`;
 	}
 
 	const inputs = [
