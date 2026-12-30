@@ -1,4 +1,4 @@
-import { type InferValue, message, object, option, optional, string, withDefault } from '@optique/core';
+import { message, object, option, optional, string, withDefault } from '@optique/core';
 
 export const parser = object({
 	baseLocale: option('-b', '--base', string({ metavar: 'LOCALE' }), {
@@ -22,5 +22,3 @@ export const parser = object({
 		description: message`Directory to write generated modules into.`,
 	}),
 });
-
-export type Config = InferValue<typeof parser>;

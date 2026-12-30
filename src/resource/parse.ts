@@ -399,9 +399,9 @@ const parseEntryHead = (src: Lines, i: number): EntryHead => {
 
 // #region driver
 
-const emptySection = (): Section<string> => ({ comment: '', entries: [], id: [], meta: [] });
+const emptySection = (): Section => ({ comment: '', entries: [], id: [], meta: [] });
 
-const isMeaningful = (section: Section<string>): boolean =>
+const isMeaningful = (section: Section): boolean =>
 	section.id.length > 0 || section.entries.length > 0 || section.comment !== '' || section.meta.length > 0;
 
 /**
@@ -411,10 +411,10 @@ const isMeaningful = (section: Section<string>): boolean =>
  * @returns parsed resource with resource escapes decoded and MF2 escapes preserved
  * @throws ResourceParseError when the source violates the grammar, with a span relative to `source`
  */
-export const parseResource = (source: string): Resource<string> => {
+export const parseResource = (source: string): Resource => {
 	const src = splitLines(source);
 	const { lines } = src;
-	const resource: Resource<string> = { comment: '', meta: [], sections: [] };
+	const resource: Resource = { comment: '', meta: [], sections: [] };
 
 	let start = 0;
 	const frontmatter = lines.findIndex(isFrontmatter);
@@ -494,7 +494,7 @@ export const parseResource = (source: string): Resource<string> => {
 		}
 		const head = parseEntryHead(src, i);
 		const parsed = parseValue(src, i, head.valueColumn);
-		const entry: Entry<string> = {
+		const entry: Entry = {
 			comment: pendingComment.join('\n'),
 			id: head.id,
 			idSpan: head.idSpan,

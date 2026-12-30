@@ -47,7 +47,7 @@ export interface CompileResult {
 interface ParsedResource {
 	file: SourceFile;
 	locale: string;
-	resource: Resource<string>;
+	resource: Resource;
 }
 
 interface MessageGroup {
@@ -57,7 +57,7 @@ interface MessageGroup {
 }
 
 // resource parse errors carry spans relative to the resource text.
-const parseFile = (file: SourceFile): Resource<string> => {
+const parseFile = (file: SourceFile): Resource => {
 	try {
 		return parseResource(file.text);
 	} catch (error) {
@@ -79,7 +79,7 @@ const canonicalLocale = (tag: string): string | undefined => {
 
 const LOCALE_NOTE = 'use a BCP 47 language tag, e.g. `en` or `pt-BR`';
 
-const localeOf = (file: SourceFile, resource: Resource<string>): string => {
+const localeOf = (file: SourceFile, resource: Resource): string => {
 	const meta = resource.meta.find((entry) => entry.key === 'locale');
 	if (meta === undefined || meta.value === '') {
 		throw new CompileError('resource is missing its @locale', {

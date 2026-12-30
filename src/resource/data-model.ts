@@ -11,13 +11,14 @@ export interface Metadata {
 
 /** a standalone comment. */
 export interface Comment {
+	type: 'comment';
 	/** comment text joined with `\n`. */
 	comment: string;
-	type: 'comment';
 }
 
 /** a message entry. */
-export interface Entry<Message> {
+export interface Entry {
+	type: 'entry';
 	/** leading comment, or empty when absent. */
 	comment: string;
 	/** identifier segments, non-empty and relative to the section. */
@@ -26,19 +27,18 @@ export interface Entry<Message> {
 	idSpan: Span;
 	/** entry metadata. */
 	meta: Metadata[];
-	type: 'entry';
 	/** message source with resource escapes decoded. */
-	value: Message;
+	value: string;
 	/** maps offsets in `value` back to the resource source. */
 	valueOffsets: OffsetMap;
 }
 
 /** a named or top-level section. */
-export interface Section<Message> {
+export interface Section {
 	/** section comment, or empty when absent. */
 	comment: string;
 	/** entries and comments in source order. */
-	entries: (Comment | Entry<Message>)[];
+	entries: (Comment | Entry)[];
 	/** identifier segments, or empty for the top-level section. */
 	id: string[];
 	/** section metadata. */
@@ -46,11 +46,11 @@ export interface Section<Message> {
 }
 
 /** a parsed message resource. */
-export interface Resource<Message> {
+export interface Resource {
 	/** resource comment, or empty when absent. */
 	comment: string;
 	/** resource metadata. */
 	meta: Metadata[];
 	/** sections in source order. */
-	sections: Section<Message>[];
+	sections: Section[];
 }
