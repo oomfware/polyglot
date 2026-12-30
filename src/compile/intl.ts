@@ -1,4 +1,6 @@
-import type { ResolvedOptions } from './functions.ts';
+import type { Spanned } from '../message/parse.ts';
+
+import { type ResolvedOptions, UnsupportedError } from './functions.ts';
 import { propertyKey } from './identifier.ts';
 
 /** kind of shared Intl instance. */
@@ -12,6 +14,12 @@ export interface IntlInstance {
 	/** POSIX path of the generated module. */
 	path: string;
 }
+
+const CONSTRUCTOR = {
+	datetime: { intl: 'DateTimeFormat', runtime: 'dateTimeFormat' },
+	number: { intl: 'NumberFormat', runtime: 'numberFormat' },
+	plural: { intl: 'PluralRules', runtime: 'pluralRules' },
+} as const;
 
 const sortKeys = (_key: string, value: unknown) => {
 	if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -60,14 +68,22 @@ export class IntlRegistry {
 	 * @param kind formatter kind
 	 * @param locale BCP 47 locale tag
 	 * @param options resolved formatter options
+	 * @param node node to highlight when the options are invalid
 	 * @returns the instance
+	 * @throws UnsupportedError when `Intl` rejects the options
 	 */
-	intern(kind: IntlKind, locale: string, options: ResolvedOptions): IntlInstance {
+	intern(kind: IntlKind, locale: string, options: ResolvedOptions, node: Spanned | undefined): IntlInstance {
 		const serialized = canonicalJson(options);
 		const key = `${kind}|${locale}|${serialized}`;
 		const existing = this.#instances.get(key);
 		if (existing !== undefined) {
 			return existing;
+		}
+		try {
+			Reflect.construct(Intl[CONSTRUCTOR[kind].intl], [locale, options]);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			throw new UnsupportedError(`invalid formatter options: ${reason}`, node);
 		}
 		// locales are canonical BCP 47 tags, so they are safe in filenames.
 		const stem = `intl/${kind}/${locale}_${hash(`${locale}|${serialized}`)}`;
@@ -91,12 +107,6 @@ export class IntlRegistry {
 		return [...this.#instances.values()];
 	}
 }
-
-const CONSTRUCTOR: Record<IntlKind, string> = {
-	datetime: 'dateTimeFormat',
-	number: 'numberFormat',
-	plural: 'pluralRules',
-};
 
 /**
  * emit an options object literal.
@@ -124,7 +134,7 @@ export const optionsLiteral = (options: ResolvedOptions): string => {
  * @returns module source
  */
 export const intlModule = (instance: IntlInstance): string => {
-	const ctor = CONSTRUCTOR[instance.kind];
+	const ctor = CONSTRUCTOR[instance.kind].runtime;
 	// bundlers keep modules whose top-level calls may have side effects.
 	return `import { lazy, ${ctor} } from '@oomfware/polyglot/runtime';
 

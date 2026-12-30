@@ -5,6 +5,7 @@ import { type Mf2, type Spanned, spanOf } from '../message/parse.ts';
 import { mapSpan, type OffsetMap, type Span } from '../span.ts';
 
 import {
+	checkOptions,
 	familyOf,
 	type PluralSelector,
 	resolveFormatter,
@@ -305,7 +306,7 @@ const compileExpression = (expr: Mf2.Expression, ctx: Context): string => {
 	if (resolved === 'string') {
 		return operand(arg, 'string', ctx);
 	}
-	const instance = ctx.registry.intern(resolved.family, ctx.locale, resolved.options);
+	const instance = ctx.registry.intern(resolved.family, ctx.locale, resolved.options, fn);
 	const value =
 		resolved.family === 'number' ? numericOperand(resolution, ctx) : operand(arg, 'datetime', ctx);
 	return `${ctx.imports.useIntl(instance)}.value.format(${value})`;
@@ -444,6 +445,7 @@ type SelectorInfo =
 			dead: Set<string>;
 			/** value matched against numeric keys. */
 			exact: string;
+			fn: Mf2.FunctionRef;
 			spec: PluralSelector;
 			/** value matched against plural categories. */
 			value: string;
@@ -503,6 +505,7 @@ const numberSelector = (
 		family: 'number',
 		dead,
 		exact: resolution.rounded ? `Math.round(${raw})` : raw,
+		fn: resolution.fn,
 		spec,
 		value: numericOperand(resolution, ctx),
 	};
@@ -597,7 +600,7 @@ const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
 				const category = [...groups].filter(([key]) => !NUMBER_LITERAL.test(key));
 				if (category.length > 0) {
 					const plural = ctx.imports.useIntl(
-						ctx.registry.intern('plural', ctx.locale, selector.spec.options),
+						ctx.registry.intern('plural', ctx.locale, selector.spec.options, selector.fn),
 					);
 					blocks.push(
 						renderSwitch(
@@ -638,6 +641,11 @@ const compileSelect = (message: Mf2.SelectMessage, ctx: Context): string => {
 // #region message analysis
 
 const compileBody = (message: Mf2.Message, ctx: Context): string => {
+	eachExpression(message, ({ functionRef }) => {
+		if (functionRef !== undefined) {
+			checkOptions(functionRef);
+		}
+	});
 	if (message.type === 'select') {
 		return compileSelect(message, ctx);
 	}

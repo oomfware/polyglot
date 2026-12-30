@@ -161,6 +161,30 @@ describe('rejections', () => {
 		`);
 	});
 
+	it('locates an option that does not exist', () => {
+		expect(failure(['@locale en\n---\nm = {$x :number minimumFractionDigit=2}\n'])).toMatchInlineSnapshot(`
+			"error: :number has no option minimumFractionDigit
+			 --> 0.poly:3:9
+			  |
+			3 | m = {$x :number minimumFractionDigit=2}
+			  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+			  |
+			  = note: in message m (en)"
+		`);
+	});
+
+	it('locates options that Intl rejects', () => {
+		expect(failure(['@locale en\n---\nm = {$x :number signDisplay=bogus}\n'])).toMatchInlineSnapshot(`
+			"error: invalid formatter options: Value bogus out of range for Intl.NumberFormat options property signDisplay
+			 --> 0.poly:3:9
+			  |
+			3 | m = {$x :number signDisplay=bogus}
+			  |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+			  |
+			  = note: in message m (en)"
+		`);
+	});
+
 	it('locates a resource syntax error', () => {
 		expect(failure(['@locale en\n---\nm = a \\q\n'])).toMatchInlineSnapshot(`
 			"error: invalid escape \\q

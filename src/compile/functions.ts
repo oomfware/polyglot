@@ -41,6 +41,25 @@ const NUMBER_STRING_OPTIONS = new Set([
 ]);
 // plural selection must use the formatter's rounding rules.
 const PLURAL_OPTIONS = new Set([...NUMBER_DIGIT_OPTIONS, 'roundingMode', 'roundingPriority']);
+const DATE_OPTIONS = ['calendar', 'fields', 'length', 'timeZone'];
+const TIME_OPTIONS = ['calendar', 'hour12', 'precision', 'timeZone', 'timeZoneStyle'];
+const DATETIME_OPTIONS = [
+	'calendar',
+	'dateFields',
+	'dateLength',
+	'hour12',
+	'timePrecision',
+	'timeZone',
+	'timeZoneStyle',
+];
+const OPTIONS = new Map([
+	['date', new Set(DATE_OPTIONS)],
+	['datetime', new Set(DATETIME_OPTIONS)],
+	['integer', new Set([...INTEGER_NUMERIC_OPTIONS, ...INTEGER_STRING_OPTIONS])],
+	['number', new Set([...NUMBER_DIGIT_OPTIONS, ...NUMBER_STRING_OPTIONS])],
+	['string', new Set<string>()],
+	['time', new Set(TIME_OPTIONS)],
+]);
 const DATE_FIELDS = new Set([
 	'day-weekday',
 	'month-day',
@@ -90,7 +109,7 @@ const numberOptions = (fn: Mf2.FunctionRef): ResolvedOptions => {
 			options[name] = positiveInteger(name, value);
 			continue;
 		}
-		// unrecognized options are ignored, but must still be static.
+		// options inherited from another function may not apply, but must still be static.
 		const raw = literal(name, value);
 		if (strings.has(name)) {
 			options[name] = raw;
@@ -200,6 +219,21 @@ export const familyOf = (name: string): Family | 'custom' | 'string' => {
 		}
 		default: {
 			return 'custom';
+		}
+	}
+};
+
+/**
+ * check that a built-in function accepts every option written on it.
+ *
+ * @param fn function reference as authored, without inherited options
+ * @throws UnsupportedError when an option does not exist
+ */
+export const checkOptions = (fn: Mf2.FunctionRef): void => {
+	const allowed = OPTIONS.get(fn.name);
+	for (const name of Object.keys(fn.options ?? {})) {
+		if (allowed?.has(name) === false) {
+			throw new UnsupportedError(`:${fn.name} has no option ${name}`, fn);
 		}
 	}
 };

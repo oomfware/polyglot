@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Mf2 } from '../message/parse.ts';
 
 import {
+	checkOptions,
 	familyOf,
 	resolveFormatter,
 	type ResolvedOptions,
@@ -46,6 +47,24 @@ describe('familyOf', () => {
 
 	it('maps any other function to the custom family', () => {
 		expect(familyOf('relativetime')).toBe('custom');
+	});
+});
+
+describe('checkOptions', () => {
+	it('accepts an option of a built-in function', () => {
+		expect(() => checkOptions(fn('number', { minimumFractionDigits: '2' }))).not.toThrow();
+	});
+
+	it('rejects an option the function does not have', () => {
+		expect(() => checkOptions(fn('number', { minimumFractionDigit: '2' }))).toThrow(
+			':number has no option minimumFractionDigit',
+		);
+		expect(() => checkOptions(fn('integer', { minimumFractionDigits: '2' }))).toThrow(UnsupportedError);
+		expect(() => checkOptions(fn('date', { dateLength: 'long' }))).toThrow(UnsupportedError);
+	});
+
+	it('leaves the options of custom functions alone', () => {
+		expect(() => checkOptions(fn('custom', { anything: '1' }))).not.toThrow();
 	});
 });
 
@@ -111,10 +130,6 @@ describe('resolveFormatter', () => {
 
 		it('drops select from the formatter options', () => {
 			expect(formatterOptions('number', { select: 'ordinal' })).toEqual({ style: 'decimal' });
-		});
-
-		it('ignores an unrecognized option', () => {
-			expect(formatterOptions('number', { bogus: 'whatever' })).toEqual({ style: 'decimal' });
 		});
 
 		it('rejects a non-integer digit option', () => {
