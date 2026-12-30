@@ -466,29 +466,32 @@ const checkAgainstBase = (
 			});
 		}
 	}
+	const markupNote = `translations may only use the elements and options of the ${baseLocale} message`;
 	for (const [name, nodes] of message.tags) {
 		const known = base.tags.get(name);
 		if (known === undefined) {
-			throw new UnsupportedError(
-				`markup element {#${name}} is absent from the base locale ${baseLocale}`,
-				nodes[0].part,
-			);
+			throw new CompileError(`markup element {#${name}} is absent from the base locale ${baseLocale}`, {
+				label: 'not an element of the base message',
+				notes: [markupNote],
+				span: spanOf(nodes[0].part),
+			});
 		}
 		const allowed = new Set(known.flatMap(({ options }) => [...options.keys()]));
 		const required = requiredOptions(known);
 		for (const { options, part } of nodes) {
 			const [extra] = new Set(options.keys()).difference(allowed);
 			if (extra !== undefined) {
-				throw new UnsupportedError(
-					`option ${extra} of {#${name}} is absent from the base locale ${baseLocale}`,
-					part,
-				);
+				throw new CompileError(`option ${extra} of {#${name}} is absent from the base locale ${baseLocale}`, {
+					label: `has the option ${extra}`,
+					notes: [markupNote],
+					span: spanOf(part),
+				});
 			}
 			const [missing] = required.difference(options);
 			if (missing !== undefined) {
-				throw new UnsupportedError(
+				throw new CompileError(
 					`{#${name}} is missing the option ${missing} it has in the base locale ${baseLocale}`,
-					part,
+					{ label: `needs the option ${missing}`, notes: [markupNote], span: spanOf(part) },
 				);
 			}
 		}

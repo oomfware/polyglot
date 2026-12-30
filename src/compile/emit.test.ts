@@ -243,6 +243,20 @@ describe('rejections', () => {
 		expect(() => compileLocales({ en: `${en}{#link}y{/link}`, fr: '{#link}x{/link}' })).not.toThrow();
 	});
 
+	it('locates and explains a mismatched element option', () => {
+		const en = '@locale en\n---\nm = {#link to=a}x{/link}\n';
+		expect(failure([en, '@locale fr\n---\nm = {#link}x{/link}\n'])).toMatchInlineSnapshot(`
+			"error: {#link} is missing the option to it has in the base locale en
+			 --> 1.poly:3:5
+			  |
+			3 | m = {#link}x{/link}
+			  |     ^^^^^^^ needs the option to
+			  |
+			  = note: translations may only use the elements and options of the en message
+			  = note: in message m (fr)"
+		`);
+	});
+
 	it('rejects a translation variable absent from the base locale', () => {
 		expect(failure(['@locale en\n---\nm = Hello\n', '@locale fr\n---\nm = Salut {$name}\n']))
 			.toMatchInlineSnapshot(`
