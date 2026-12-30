@@ -586,16 +586,18 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 	}
 
 	const inputs = [...inMessage(loweredBase.scope, () => inputTypes(loweredBase.lowered, imports))];
-	// keep options in the second slot even when the message has no inputs.
-	// input aliases become bindings that minifiers can rename.
-	const params =
-		inputs.length > 0
-			? `{ ${inputs.map(([key]) => `${propertyKey(key)}: ${inputBinding(key)}`).join(', ')} }: { ${inputs.map(([key, type]) => `${propertyKey(key)}: ${type}`).join('; ')} }`
-			: '_params?: Record<string, never>';
+	const params: string[] = [];
+	if (inputs.length > 0) {
+		// input aliases become bindings that minifiers can rename.
+		const bindings = inputs.map(([key]) => `${propertyKey(key)}: ${inputBinding(key)}`);
+		const types = inputs.map(([key, type]) => `${propertyKey(key)}: ${type}`);
+		params.push(`{ ${bindings.join(', ')} }: { ${types.join('; ')} }`);
+	}
+	params.push('options?: MessageOptions');
 
 	const name = localName(path);
 	const returnType = parts ? 'MarkupPart[]' : 'string';
-	const fn = `const ${name} = (${params}, options?: MessageOptions): ${returnType} => { ${body} };`;
+	const fn = `const ${name} = (${params.join(', ')}): ${returnType} => { ${body} };`;
 	const exported = `export { ${name} as ${JSON.stringify(dottedKey(path))} };`;
 	return { content: format(`${imports.render()} ${fn} ${exported}`), warnings };
 };

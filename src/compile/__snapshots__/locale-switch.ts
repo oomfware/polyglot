@@ -32,7 +32,7 @@ export { _m_account_role as "account.role" };
 
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_greeting = (_params?: Record<string, never>, options?: MessageOptions): string => {
+const _m_greeting = (options?: MessageOptions): string => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
 			return "Bonjour !";

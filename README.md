@@ -76,7 +76,8 @@ import { baseLocale, matchLocale, setLocale } from './polyglot/runtime.ts';
 
 setLocale(matchLocale(navigator.languages) ?? baseLocale);
 
-m['greeting'](undefined, { locale: 'fr' }); // override it for one call
+m['greeting']({ locale: 'fr' }); // override it for one call
+m['welcome']({ name: 'Mary' }, { locale: 'fr' });
 ```
 
 `setLocale` changes the locale for the whole process. on a server, pass a function that looks up the

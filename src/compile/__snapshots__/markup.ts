@@ -54,7 +54,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_cta = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+const _m_cta = (options?: MessageOptions): MarkupPart[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
 			return [
@@ -114,7 +114,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_notice = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+const _m_notice = (options?: MessageOptions): MarkupPart[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
 			return [
@@ -155,7 +155,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
 
-const _m_tour = (_params?: Record<string, never>, options?: MessageOptions): MarkupPart[] => {
+const _m_tour = (options?: MessageOptions): MarkupPart[] => {
 	switch (options?.locale ?? getLocale()) {
 		case "fr": {
 			return [markup.text("Faites la visite guidée.")];

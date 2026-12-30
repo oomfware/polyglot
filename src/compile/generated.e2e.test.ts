@@ -91,7 +91,7 @@ describe('locale switching', () => {
 	it('honours a per-call locale override', () => {
 		const { m, setLocale } = generated;
 		setLocale('fr');
-		expect(m['greeting'](undefined, { locale: 'en' })).toBe('Hello!');
+		expect(m['greeting']({ locale: 'en' })).toBe('Hello!');
 		expect(m['unread']({ count: 1 }, { locale: 'en' })).toBe('You have 1 new message.');
 	});
 });
