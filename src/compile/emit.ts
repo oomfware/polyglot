@@ -20,8 +20,8 @@ export interface CompileOptions {
 	/** the fallback locale; a resource must provide it. */
 	baseLocale: string;
 	/**
-	 * module exporting `CustomFunction` objects by MF2 name.
-	 * relative specifiers (`./`, `../`) resolve against the output root.
+	 * module exporting `CustomFunction` objects by MF2 name. relative specifiers (`./`, `../`) resolve against
+	 * the output root.
 	 */
 	functions?: string;
 	/** `.poly` resources, each with `@locale`. paths only label diagnostics. */
@@ -222,10 +222,11 @@ const indexModule = (groups: MessageGroup[]): string =>
 
 /**
  * compile resources into TypeScript modules.
+ *
  * @param options the compilation options
  * @returns generated files and warnings
- * @throws CompileError when a resource or message is invalid or unsupported, a resource lacks
- *   `@locale`, or a message lacks a base-locale entry
+ * @throws CompileError when a resource or message is invalid or unsupported, a resource lacks `@locale`, or a
+ *   message lacks a base-locale entry
  */
 export const compile = (options: CompileOptions): CompileResult => {
 	const { functions } = options;

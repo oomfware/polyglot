@@ -19,8 +19,8 @@ export interface OffsetRun {
 	/** derived offset where the run starts. */
 	derived: number;
 	/**
-	 * exclusive end of a source escape. every code unit in this run maps to the whole escape.
-	 * omit for a one-to-one mapping of consecutive code units.
+	 * exclusive end of a source escape. every code unit in this run maps to the whole escape. omit for a
+	 * one-to-one mapping of consecutive code units.
 	 */
 	escapeEnd?: number;
 	/** source offset of the run's first code unit. */
@@ -44,6 +44,7 @@ const unitSpan = (map: OffsetMap, offset: number): Span => {
 
 /**
  * map a derived span to its source, including whole escape sequences.
+ *
  * @param map the offset map of the derived text
  * @param span a span within the derived text; clamped to its bounds
  * @returns the span within the source

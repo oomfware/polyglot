@@ -20,6 +20,7 @@ export const lazy = <T>(fn: () => T): Lazy<T> => ({
 
 /**
  * create an `Intl.DateTimeFormat`.
+ *
  * @param locale the BCP 47 locale
  * @param options the formatter options
  * @returns the date-time formatter
@@ -29,6 +30,7 @@ export const dateTimeFormat = (locale: string, options?: Intl.DateTimeFormatOpti
 
 /**
  * create an `Intl.NumberFormat`.
+ *
  * @param locale the BCP 47 locale
  * @param options the formatter options
  * @returns the formatter
@@ -42,6 +44,7 @@ export type PluralRulesOptions = Intl.PluralRulesOptions &
 
 /**
  * create an `Intl.PluralRules`.
+ *
  * @param locale the BCP 47 locale
  * @param options the plural-rules options
  * @returns the plural rules

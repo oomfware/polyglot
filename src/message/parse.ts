@@ -1,5 +1,4 @@
-import type { Model } from 'messageformat';
-import { MessageSyntaxError, validate, visit } from 'messageformat';
+import { type Model, MessageSyntaxError, validate, visit } from 'messageformat';
 import { cstKey, messageFromCST, parseCST } from 'messageformat/cst';
 
 import { CompileError } from '../diagnostic.ts';
@@ -63,6 +62,7 @@ export type Spanned = { readonly [cstKey]?: Span };
 
 /**
  * locate a data model node within its message source.
+ *
  * @param node a node from a message returned by {@link parseMessage}
  * @returns the node's span, or `undefined` when it was not parsed from source
  */
@@ -78,9 +78,10 @@ const withoutUnicodeOptions = (options: Model.Options | undefined): Model.Option
 
 /**
  * parse and validate an MF2 message.
+ *
  * @param source the message source
- * @returns the data model with unsupported reserved `u:` options removed; use {@link spanOf}
- *   for node locations
+ * @returns the data model with unsupported reserved `u:` options removed; use {@link spanOf} for node
+ *   locations
  * @throws MessageParseError when the message is invalid, with a span relative to `source`
  */
 export const parseMessage = (source: string): Model.Message => {

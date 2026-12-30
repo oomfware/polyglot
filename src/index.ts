@@ -15,15 +15,16 @@ export interface FunctionContext {
 }
 
 /**
- * a custom MF2 function, exported by name from the functions module. implement `format` to use it
- * in a placeholder and `select` to use it as a selector.
+ * a custom MF2 function, exported by name from the functions module. implement `format` to use it in a
+ * placeholder and `select` to use it as a selector.
  *
- * re-annotation with the same function merges options; new options override inherited ones.
- * re-annotation with a different function is a compile error.
+ * re-annotation with the same function merges options; new options override inherited ones. re-annotation
+ * with a different function is a compile error.
  */
 export interface CustomFunction<V = unknown, O extends object = object> {
 	/**
 	 * format a value.
+	 *
 	 * @param value the operand, or `undefined` when the expression has none
 	 * @param options expression options except reserved `u:` options; literals are strings
 	 * @param context the call context
@@ -32,6 +33,7 @@ export interface CustomFunction<V = unknown, O extends object = object> {
 	format?(value: V, options: O, context: FunctionContext): string;
 	/**
 	 * rank variant keys against a value.
+	 *
 	 * @param value the operand, or `undefined` when the expression has none
 	 * @param options expression options except reserved `u:` options; literals are strings
 	 * @param keys the non-catch-all keys at this selector's position
@@ -46,8 +48,9 @@ type CustomMethods<V, O extends object, K extends keyof CustomFunction> = {
 };
 
 /**
- * declare a custom function with full method signatures, even when its implementation omits
- * unused trailing parameters.
+ * declare a custom function with full method signatures, even when its implementation omits unused trailing
+ * parameters.
+ *
  * @param fn the function's implementation
  * @returns `fn` unchanged
  */
@@ -73,6 +76,7 @@ export interface MessageOptions {
 
 /**
  * discard markup and concatenate its text.
+ *
  * @param parts the parts a markup message returned
  * @returns the concatenated text of every text part
  */
@@ -88,6 +92,7 @@ export const partsToString = (parts: readonly Part[]): string => {
 
 /**
  * render a well-nested markup part list.
+ *
  * @param parts the parts a markup message returned
  * @param renderers a renderer keyed by every element name the message uses
  * @param text lift a text run into the node type; identity by default

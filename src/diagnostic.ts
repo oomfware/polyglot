@@ -27,9 +27,7 @@ export interface Diagnostic {
 	span?: Span;
 }
 
-/**
- * a compilation failure. spans refer to `file.text`, or to the parser input when no file is set.
- */
+/** a compilation failure. spans refer to `file.text`, or to the parser input when no file is set. */
 export class CompileError extends Error implements Diagnostic {
 	readonly severity = 'error';
 	file: SourceFile | undefined;
@@ -83,6 +81,7 @@ const positionOf = (text: string, offset: number): Position => {
 
 /**
  * format a span's start location.
+ *
  * @param file the file `span` points into
  * @param span the range to describe
  * @returns `path:line:column`
@@ -94,9 +93,10 @@ export const locationOf = (file: SourceFile, span: Span): string => {
 
 /**
  * render a diagnostic with its source location, underline, and notes when available.
+ *
  * @param diagnostic the diagnostic to render
- * @param options colour support is detected from `stream`, respecting `NO_COLOR` and `FORCE_COLOR`;
- *   output is plain when omitted
+ * @param options colour support is detected from `stream`, respecting `NO_COLOR` and `FORCE_COLOR`; output is
+ *   plain when omitted
  * @returns the rendered text, without a trailing newline
  */
 export const formatDiagnostic = (

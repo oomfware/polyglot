@@ -207,6 +207,7 @@ const parseId = (raw: string, span: Span): string[] => {
 
 /**
  * format a resource identifier, escaping delimiters and backslashes.
+ *
  * @param path the identifier's segments
  * @returns the dotted identifier
  */
@@ -335,6 +336,7 @@ const isMeaningful = (section: Section<string>): boolean =>
 
 /**
  * parse a message resource.
+ *
  * @param source the resource source
  * @returns the parsed resource with resource escapes decoded and MF2 escapes preserved
  * @throws ResourceParseError when the source violates the grammar, with a span relative to `source`

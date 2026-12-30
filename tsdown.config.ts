@@ -9,4 +9,15 @@ export default defineConfig({
 		'runtime-markup': 'src/markup.ts',
 	},
 	exports: { exclude: ['cli'] },
+	dts: {
+		generator: 'tsrs',
+	},
+	inputOptions: {
+		experimental: {
+			attachDebugInfo: 'none',
+		},
+	},
+	outputOptions: {
+		comments: { annotation: true, jsdoc: false, legal: false },
+	},
 });

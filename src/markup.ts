@@ -42,6 +42,7 @@ export interface Renderers<T> {
 
 /**
  * create a text part.
+ *
  * @param value the text value
  * @returns the part
  */
@@ -49,6 +50,7 @@ export const text = (value: string): Text => ({ type: 'text', value });
 
 /**
  * create a span opener.
+ *
  * @param name the element name
  * @param options the element options
  * @param attributes the element attributes
@@ -62,12 +64,14 @@ export const open = (
 
 /**
  * create a span closer.
+ *
  * @returns the part
  */
 export const close = (): Close => ({ type: 'close' });
 
 /**
  * create a standalone markup element.
+ *
  * @param name the element name
  * @param options the element options
  * @param attributes the element attributes

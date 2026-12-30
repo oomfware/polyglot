@@ -30,6 +30,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /**
  * emit an object key or import name.
+ *
  * @param name the property or export name
  * @returns a bare identifier or quoted string
  */
@@ -37,6 +38,7 @@ export const propertyKey = (name: string): string => (IDENTIFIER.test(name) ? na
 
 /**
  * emit a single-quoted JavaScript string literal.
+ *
  * @param value the string
  * @returns the escaped literal
  */

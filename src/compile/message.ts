@@ -12,7 +12,7 @@ import {
 	UnsupportedError,
 } from './functions.ts';
 import { bindingName, dottedKey, localName, propertyKey, quote, rootPrefix } from './identifier.ts';
-import { type IntlInstance, IntlRegistry } from './intl.ts';
+import type { IntlInstance, IntlRegistry } from './intl.ts';
 
 // template literals normalize raw CR and CRLF to LF, so CR must be escaped.
 const escapeTemplate = (text: string): string =>
@@ -165,9 +165,7 @@ interface Resolution {
 	arg: Mf2.Literal | Mf2.VariableRef | undefined;
 	/** the annotation with inherited options. */
 	fn: Mf2.FunctionRef | undefined;
-	/**
-	 * the annotated declaration whose formatted value an unannotated reference can reuse.
-	 */
+	/** the annotated declaration whose formatted value an unannotated reference can reuse. */
 	owner: string | undefined;
 	/** whether `:integer` rounds the operand, here or in a declaration it re-annotates. */
 	rounded: boolean;
@@ -896,11 +894,12 @@ const scopeNote = (scope: MessageScope): string => `in message ${dottedKey(scope
 
 /**
  * run a step and attach message context to its compile errors.
+ *
  * @param scope the message being processed
  * @param step the step to run
  * @returns the step's result
- * @throws the original error; adds a file, mapped span, and message/locale note to
- *   {@link CompileError} instances without a file
+ * @throws the original error; adds a file, mapped span, and message/locale note to {@link CompileError}
+ *   instances without a file
  */
 export const inMessage = <T>(scope: MessageScope, step: () => T): T => {
 	try {
