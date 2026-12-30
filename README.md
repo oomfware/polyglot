@@ -139,9 +139,15 @@ export const dialect = defineFunction({
 	format(value: string) {
 		return value;
 	},
-	// return the unique matching keys, most preferred first.
-	select(value: string, _options, keys) {
-		return [...new Set([value, value.split('-')[0]])].filter((key) => keys.includes(key));
+	// return the matching variant key, or several from most to least preferred.
+	select(value: string) {
+		return [value, value.split('-')[0]];
+	},
+});
+
+export const daypart = defineFunction({
+	select(hour: number) {
+		return hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
 	},
 });
 ```
@@ -158,7 +164,9 @@ spelling =
 ```
 
 if later selectors rule out all variants for a preferred key, selection tries the next key, then
-`*`. a namespaced function such as `:ns:fn` uses a string-named export: `export { fn as 'ns:fn' }`.
+`*`. when `select` returns string literals, a variant key it can never return is a type error in the
+generated module. a namespaced function such as `:ns:fn` uses a string-named export:
+`export { fn as 'ns:fn' }`.
 
 ## programmatic API
 

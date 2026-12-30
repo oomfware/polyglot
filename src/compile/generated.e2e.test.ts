@@ -339,6 +339,11 @@ describe('custom functions', () => {
 		expect(m['spelling']({ lang: 'fr', n: 5 })).toBe('5 things');
 	});
 
+	it('selects with a custom function that returns a single key', () => {
+		expect(m['greeting']({ hour: 9 })).toBe('Good morning');
+		expect(m['greeting']({ hour: 20 })).toBe('Good evening');
+	});
+
 	it('passes the branch locale', () => {
 		setLocale('fr');
 		expect(m['ago']({ days: -1 })).toBe('Publié il y a 1 jour');

@@ -20,7 +20,7 @@ export interface CompileOptions {
 	/** fallback locale; a resource must provide it. */
 	baseLocale: string;
 	/**
-	 * module exporting `CustomFunction` objects by MF2 name. relative specifiers (`./`, `../`) resolve against
+	 * module exporting `defineFunction` results by MF2 name. relative specifiers (`./`, `../`) resolve against
 	 * the output root.
 	 */
 	functions?: string;

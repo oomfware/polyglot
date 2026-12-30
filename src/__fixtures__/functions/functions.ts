@@ -15,8 +15,14 @@ export const dialect = defineFunction({
 	format(value: string) {
 		return value;
 	},
-	select(value: string, _options, keys) {
-		return [...new Set([value, value.split('-')[0]])].filter((key) => keys.includes(key));
+	select(value: string) {
+		return [value, value.split('-')[0]];
+	},
+});
+
+export const daypart = defineFunction({
+	select(hour: number) {
+		return hour < 12 ? 'morning' : 'evening';
 	},
 });
 

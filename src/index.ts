@@ -14,14 +14,8 @@ export interface FunctionContext {
 	locale: string;
 }
 
-/**
- * a custom MF2 function, exported by name from the functions module. implement `format` to use it in a
- * placeholder and `select` to use it as a selector.
- *
- * re-annotation with the same function merges options, with new options overriding inherited ones.
- * re-annotation with a different function is a compile error.
- */
-export interface CustomFunction<V = unknown, O extends object = object> {
+/** the placeholder half of a custom function. */
+export interface CustomFormatter<V, O extends object> {
 	/**
 	 * format the operand.
 	 *
@@ -30,35 +24,62 @@ export interface CustomFunction<V = unknown, O extends object = object> {
 	 * @param context the call context
 	 * @returns the formatted string
 	 */
-	format?(value: V, options: O, context: FunctionContext): string;
+	format(value: V, options: O, context: FunctionContext): string;
+}
+
+/** the selector half of a custom function. */
+export interface CustomSelector<V, O extends object, K extends string> {
 	/**
-	 * rank variant keys against the operand.
+	 * classify the operand into the variant keys it matches.
 	 *
 	 * @param value the operand, or `undefined` when the expression has none
 	 * @param options expression options except reserved `u:` options; literal values are strings
-	 * @param keys the non-catch-all keys at this selector's position
 	 * @param context the call context
-	 * @returns unique entries from `keys`, most preferred first; empty when none match
+	 * @returns the matching key, or several from most to least preferred. a variant key outside this type is a
+	 *   type error in the generated module
 	 */
-	select?(value: V, options: O, keys: readonly string[], context: FunctionContext): readonly string[];
+	select(value: V, options: O, context: FunctionContext): K | readonly K[];
 }
 
-type CustomMethods<V, O extends object, K extends keyof CustomFunction> = {
-	[P in K]: Required<CustomFunction<V, O>>[P];
-};
+interface DefineFunction {
+	/**
+	 * declare a custom function usable in placeholders and as a selector.
+	 *
+	 * @param fn the function implementation
+	 * @returns `fn` unchanged
+	 */
+	<V, O extends object, K extends string>(
+		fn: CustomFormatter<V, O> & CustomSelector<V, O, K>,
+	): CustomFormatter<V, O> & CustomSelector<V, O, K>;
+	/**
+	 * declare a custom function usable as a selector.
+	 *
+	 * @param fn the function implementation
+	 * @returns `fn` unchanged
+	 */
+	<V, O extends object, K extends string>(fn: CustomSelector<V, O, K>): CustomSelector<V, O, K>;
+	/**
+	 * declare a custom function usable in placeholders.
+	 *
+	 * @param fn the function implementation
+	 * @returns `fn` unchanged
+	 */
+	<V, O extends object>(fn: CustomFormatter<V, O>): CustomFormatter<V, O>;
+}
 
 /**
- * declare a custom function with full method signatures, even when the implementation omits unused trailing
- * parameters.
+ * declare a custom MF2 function, exported by name from the functions module. implement `format` to use it in
+ * a placeholder and `select` to use it as a selector; either may omit unused trailing parameters.
+ *
+ * re-annotation with the same function merges options, with new options overriding inherited ones.
+ * re-annotation with a different function is a compile error.
  *
  * @param fn the function implementation
  * @returns `fn` unchanged
  */
-export const defineFunction = <V, O extends object, K extends keyof CustomFunction>(
-	fn: CustomMethods<V, O, K>,
-): CustomMethods<V, O, K> => fn;
+export const defineFunction: DefineFunction = /* @__NO_SIDE_EFFECTS__ */ <F>(fn: F): F => fn;
 
-type MethodParam<F, K extends keyof CustomFunction, I extends number> =
+type MethodParam<F, K extends 'format' | 'select', I extends number> =
 	F extends Record<K, (...args: infer A) => unknown> ? A[I] : unknown;
 
 /** operand type accepted by every implemented method of `F`. */

@@ -525,16 +525,15 @@ const resolveSelectors = (message: Mf2.SelectMessage, ctx: Context): SelectorInf
 		}
 		switch (familyOf(fn.name)) {
 			case 'custom': {
-				// MF2 ranks all keys per selector, independently of earlier selector matches.
-				const keys = selectorKeysAt(message, level);
 				const preferences = `_s${level}`;
-				// no ranking is needed when every key is *.
-				if (keys.size === 0) {
+				// the call is not needed when every key is *.
+				if (selectorKeysAt(message, level).size === 0) {
 					return { family: 'custom', preferences, setup: undefined };
 				}
 				const alias = ctx.imports.useFunction(fn);
-				const call = `${alias}.select(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${JSON.stringify([...keys.keys()])}, ${ctx.imports.useContext(ctx.locale)})`;
-				return { family: 'custom', preferences, setup: `const ${preferences} = ${call};` };
+				const call = `${alias}.select(${customValue(arg, ctx)}, ${customOptions(fn, ctx)}, ${ctx.imports.useContext(ctx.locale)})`;
+				// a selector returns one key or a list of them.
+				return { family: 'custom', preferences, setup: `const ${preferences} = [${call}].flat();` };
 			}
 			case 'datetime': {
 				break;

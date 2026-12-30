@@ -12,3 +12,8 @@ spelling =
   en-GB one {{one colour in {$lang}}}
   en    *   {{{$n} colors}}
   *     *   {{{$n} things}}
+greeting =
+  .input {$hour :daypart}
+  .match $hour
+  morning {{Good morning}}
+  *       {{Good evening}}

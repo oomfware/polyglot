@@ -21,6 +21,29 @@ const _m_ago = (
 };
 export { _m_ago as "ago" };
 
+// ===== messages/greeting.ts =====
+
+import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import { daypart as _f0 } from '../functions.ts';
+import { type MessageOptions } from '../runtime.ts';
+
+const _c0: FunctionContext = { locale: "en" };
+const _m_greeting = (
+	{ hour: _v_hour }: { hour: CustomValue<typeof _f0> },
+	options?: MessageOptions
+): string => {
+	const _s0 = [_f0.select(_v_hour, {}, _c0)].flat();
+	for (const _k0 of _s0) {
+		switch (_k0) {
+			case "morning": {
+				return "Good morning";
+			}
+		}
+	}
+	return "Good evening";
+};
+export { _m_greeting as "greeting" };
+
 // ===== messages/joined.ts =====
 
 import type { CustomOptions, CustomValue, FunctionContext } from '@oomfware/polyglot';
@@ -73,7 +96,7 @@ const _m_spelling = (
 	{ lang: _v_lang, n: _v_n }: { lang: CustomValue<typeof _f0>; n: number },
 	options?: MessageOptions
 ): string => {
-	const _s0 = _f0.select(_v_lang, {}, ["en-GB", "en"], _c0);
+	const _s0 = [_f0.select(_v_lang, {}, _c0)].flat();
 	for (const _k0 of _s0) {
 		switch (_k0) {
 			case "en-GB": {
@@ -114,6 +137,7 @@ export default /* @__PURE__ */ lazy(() => numberFormat(
 // ===== _messages.ts =====
 
 export { "ago" } from './messages/ago.ts';
+export { "greeting" } from './messages/greeting.ts';
 export { "joined" } from './messages/joined.ts';
 export { "shouted" } from './messages/shouted.ts';
 export { "spelling" } from './messages/spelling.ts';
