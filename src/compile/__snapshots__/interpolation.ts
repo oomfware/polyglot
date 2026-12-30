@@ -5,7 +5,7 @@
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_welcome = (
-	{ name: _v_name }: { name: string | number },
+	{ name: _v_name }: { name: string },
 	options?: MessageOptions
 ): string => {
 	return `Welcome, ${_v_name}!`;

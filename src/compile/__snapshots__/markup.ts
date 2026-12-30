@@ -139,10 +139,7 @@ export { _m_notice as "notice" };
 import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 
-const _m_profile = (
-	{ url: _v_url }: { url: string | number },
-	options?: MessageOptions
-): MarkupPart[] => {
+const _m_profile = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
 	return [
 		markup.text("Visit "),
 		markup.open("link", { to: _v_url }),
@@ -181,10 +178,7 @@ import * as markup from '@oomfware/polyglot/runtime-markup';
 import type { MarkupPart, MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
-const _m_update = (
-	{ url: _v_url }: { url: string | number },
-	options?: MessageOptions
-): MarkupPart[] => {
+const _m_update = ({ url: _v_url }: { url: string }, options?: MessageOptions): MarkupPart[] => {
 	switch (localeOf(options)) {
 		case "fr": {
 			return [

@@ -29,7 +29,7 @@ import { relativetime as _f0 } from '../functions.ts';
 const _c0: FunctionContext = { locale: "en" };
 const _m_joined = (
 	{ name: _v_name, unit: _v_unit, value: _v_value }: {
-		name: string | number;
+		name: string;
 		unit: CustomOptions<typeof _f0>["unit"];
 		value: CustomValue<typeof _f0>
 	},

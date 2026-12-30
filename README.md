@@ -60,6 +60,9 @@ m['account.role']({ kind: 'admin' });
 m['account.billing.status']({ date: new Date() });
 ```
 
+placeholders without a function only accept strings. annotate other values, e.g. `{$count :number}`,
+so they are formatted for the locale.
+
 see the [MessageFormat 2.0 specification](https://messageformat.unicode.org) for the full message
 syntax — selectors, functions, markup, and escaping.
 

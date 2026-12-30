@@ -40,7 +40,8 @@ const tsType = (fn: Mf2.FunctionRef, imports: ModuleImports): string => {
 	}
 };
 
-const UNANNOTATED_TYPE = 'string | number';
+// a number would print without locale formatting, so numbers need a function such as `:number`.
+const UNANNOTATED_TYPE = 'string';
 
 const openUnion = (keys: Iterable<string>): string =>
 	Array.from(keys, (key) => JSON.stringify(key)).join(' | ') + ` | (string & {})`;

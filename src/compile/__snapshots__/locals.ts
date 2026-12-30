@@ -40,7 +40,7 @@ export { _m_basket as "basket" };
 import type { MessageOptions } from '@oomfware/polyglot';
 
 const _m_greeting = (
-	{ name: _v_name }: { name: string | number },
+	{ name: _v_name }: { name: string },
 	options?: MessageOptions
 ): string => {
 	return `Hi ${_v_name}, welcome back ${_v_name}!`;

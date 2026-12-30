@@ -109,7 +109,7 @@ import type { MessageOptions } from '@oomfware/polyglot';
 import { localeOf } from '../runtime.ts';
 
 const _m_welcome = (
-	{ name: _v_name }: { name: string | number },
+	{ name: _v_name }: { name: string },
 	options?: MessageOptions
 ): string => {
 	switch (localeOf(options)) {
