@@ -210,7 +210,7 @@ export { _m_update as "update" };
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => pluralRules(
+export default /* @__PURE__ */ lazy(() => pluralRules(
 	"fr",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
@@ -219,7 +219,7 @@ export default lazy(() => pluralRules(
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"fr",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
@@ -228,7 +228,7 @@ export default lazy(() => numberFormat(
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => pluralRules(
+export default /* @__PURE__ */ lazy(() => pluralRules(
 	"en",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
@@ -237,7 +237,7 @@ export default lazy(() => pluralRules(
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));

@@ -109,7 +109,7 @@ export { _m_stamp as "stamp" };
 
 import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => dateTimeFormat(
 	"en",
 	{ hour: "numeric", minute: "numeric" }
 ));
@@ -118,7 +118,7 @@ export default lazy(() => dateTimeFormat(
 
 import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => dateTimeFormat(
 	"en",
 	{ day: "numeric", month: "short", year: "numeric" }
 ));
@@ -127,7 +127,7 @@ export default lazy(() => dateTimeFormat(
 
 import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => dateTimeFormat(
 	"en",
 	{ day: "numeric", month: "long", weekday: "long", year: "numeric" }
 ));
@@ -136,7 +136,7 @@ export default lazy(() => dateTimeFormat(
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ style: "decimal", useGrouping: false }
 ));
@@ -145,19 +145,22 @@ export default lazy(() => numberFormat(
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => pluralRules("en", { type: "ordinal" }));
+export default /* @__PURE__ */ lazy(() => pluralRules("en", { type: "ordinal" }));
 
 // ===== intl/number/en_1a0wu7q.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat("en", { style: "decimal" }));
+export default /* @__PURE__ */ lazy(() => numberFormat(
+	"en",
+	{ style: "decimal" }
+));
 
 // ===== intl/number/en_1vhykit.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ maximumFractionDigits: 0, style: "decimal" }
 ));
@@ -166,7 +169,7 @@ export default lazy(() => numberFormat(
 
 import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => dateTimeFormat(
 	"en",
 	{ hour: "numeric", minute: "numeric", second: "numeric" }
 ));
@@ -175,7 +178,7 @@ export default lazy(() => dateTimeFormat(
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ signDisplay: "always", style: "decimal" }
 ));
@@ -184,7 +187,7 @@ export default lazy(() => numberFormat(
 
 import { lazy, dateTimeFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => dateTimeFormat(
+export default /* @__PURE__ */ lazy(() => dateTimeFormat(
 	"en",
 	{
 		day: "numeric",

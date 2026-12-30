@@ -125,8 +125,9 @@ export const optionsLiteral = (options: ResolvedOptions): string => {
  */
 export const intlModule = (instance: IntlInstance): string => {
 	const ctor = CONSTRUCTOR[instance.kind];
+	// bundlers keep modules whose top-level calls may have side effects.
 	return `import { lazy, ${ctor} } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => ${ctor}(${JSON.stringify(instance.locale)}, ${optionsLiteral(instance.options)}));
+export default /* @__PURE__ */ lazy(() => ${ctor}(${JSON.stringify(instance.locale)}, ${optionsLiteral(instance.options)}));
 `;
 };

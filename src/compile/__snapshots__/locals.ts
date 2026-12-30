@@ -133,7 +133,7 @@ export { _m_welcome as "welcome" };
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ minimumFractionDigits: 2, style: "decimal" }
 ));
@@ -142,7 +142,7 @@ export default lazy(() => numberFormat(
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => pluralRules(
+export default /* @__PURE__ */ lazy(() => pluralRules(
 	"en",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
@@ -151,19 +151,25 @@ export default lazy(() => pluralRules(
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat("en", { style: "decimal" }));
+export default /* @__PURE__ */ lazy(() => numberFormat(
+	"en",
+	{ style: "decimal" }
+));
 
 // ===== intl/plural/en_1c6491l.ts =====
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => pluralRules("en", { type: "cardinal" }));
+export default /* @__PURE__ */ lazy(() => pluralRules(
+	"en",
+	{ type: "cardinal" }
+));
 
 // ===== intl/number/en_1ur2qpd.ts =====
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));

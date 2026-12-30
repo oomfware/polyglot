@@ -17,7 +17,7 @@ export { _m_price as "price" };
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ minimumFractionDigits: 2, style: "decimal" }
 ));

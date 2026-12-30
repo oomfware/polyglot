@@ -94,7 +94,7 @@ export { _m_spelling as "spelling" };
 
 import { lazy, pluralRules } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => pluralRules(
+export default /* @__PURE__ */ lazy(() => pluralRules(
 	"en",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", type: "cardinal" }
 ));
@@ -103,7 +103,7 @@ export default lazy(() => pluralRules(
 
 import { lazy, numberFormat } from '@oomfware/polyglot/runtime';
 
-export default lazy(() => numberFormat(
+export default /* @__PURE__ */ lazy(() => numberFormat(
 	"en",
 	{ maximumFractionDigits: 0, roundingMode: "halfCeil", style: "decimal" }
 ));
