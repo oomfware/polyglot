@@ -289,7 +289,7 @@ export const compile = (options: CompileOptions): CompileResult => {
 				origin,
 			});
 		}
-		const compiled = compileMessage({ baseLocale, functions, messages, path, registry });
+		const compiled = compileMessage({ baseLocale, functions, locales, messages, path, registry });
 		warnings.push(...compiled.warnings);
 		return { content: compiled.content, path: messagePath(path) };
 	});

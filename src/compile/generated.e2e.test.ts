@@ -118,6 +118,19 @@ describe('locale resolution', () => {
 		expect(resolveLocale('not a tag')).toBe('en');
 	});
 
+	it('falls back to a parent locale before the base locale', async () => {
+		const { m, setLocale } = await buildAndImport('.e2e-tmp-fallback', [
+			{ path: 'en.poly', text: '@locale en\n---\na = hello\nb = bye\nc = yes\n' },
+			{ path: 'pt.poly', text: '@locale pt\n---\na = olá\nb = tchau\n' },
+			{ path: 'pt-BR.poly', text: '@locale pt-BR\n---\nb = falou\n' },
+		]);
+		cleanup('.e2e-tmp-fallback');
+		setLocale('pt-BR');
+		expect([m['a'](), m['b'](), m['c']()]).toEqual(['olá', 'falou', 'yes']);
+		setLocale('pt');
+		expect([m['a'](), m['b'](), m['c']()]).toEqual(['olá', 'tchau', 'yes']);
+	});
+
 	it('resolves per-call overrides the same way as setLocale', () => {
 		const { m, setLocale } = generated;
 		setLocale('en');

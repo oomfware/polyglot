@@ -915,12 +915,27 @@ export const inMessage = <T>(scope: MessageScope, step: () => T): T => {
 	}
 };
 
+// drop trailing subtags until a locale has the message, matching how `resolveLocale` picks a locale.
+const nearestLocale = (locale: string, messages: Map<string, SourcedMessage>): string | undefined => {
+	let tag = locale;
+	while (!messages.has(tag)) {
+		const cut = tag.lastIndexOf('-');
+		if (cut === -1) {
+			return undefined;
+		}
+		tag = tag.slice(0, cut);
+	}
+	return tag;
+};
+
 /** input for compiling one message across its locales. */
 export interface CompileMessageInput {
 	/** fallback locale; the message must be defined in it. */
 	baseLocale: string;
 	/** module exporting custom functions by MF2 name, or `undefined` when none are used. */
 	functions: string | undefined;
+	/** every available locale, including those without this message. */
+	locales: string[];
 	/** messages keyed by locale. */
 	messages: Map<string, SourcedMessage>;
 	/** message identifier segments. */
@@ -945,7 +960,7 @@ export interface CompileMessageResult {
  * @throws CompileError when a locale fails to compile
  */
 export const compileMessage = (input: CompileMessageInput): CompileMessageResult => {
-	const { baseLocale, functions, messages, path, registry } = input;
+	const { baseLocale, functions, locales, messages, path, registry } = input;
 	const base = messages.get(baseLocale);
 	if (base === undefined) {
 		throw new CompileError(`message ${dottedKey(path)} is missing its base locale ${baseLocale}`);
@@ -1038,10 +1053,19 @@ export const compileMessage = (input: CompileMessageInput): CompileMessageResult
 		);
 	};
 
+	// a locale without its own translation shares the branch of the locale it falls back to.
+	const covered = new Map<string, string[]>();
+	for (const locale of locales) {
+		const source = nearestLocale(locale, messages);
+		if (source !== undefined) {
+			covered.set(source, [...(covered.get(source) ?? []), locale]);
+		}
+	}
 	const branches: string[] = [];
 	for (const [locale, sourced] of messages) {
 		if (locale !== baseLocale) {
-			branches.push(`case ${JSON.stringify(locale)}: { ${bodyFor(locale, sourced)} }`);
+			const labels = covered.get(locale)!.map((label) => `case ${JSON.stringify(label)}:`);
+			branches.push(`${labels.join(' ')} { ${bodyFor(locale, sourced)} }`);
 		}
 	}
 	const baseBody = bodyFor(baseLocale, base);

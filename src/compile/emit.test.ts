@@ -55,6 +55,7 @@ const compileLocales = (byLocale: Record<string, string>): string =>
 	compileMessage({
 		baseLocale: 'en',
 		functions: undefined,
+		locales: Object.keys(byLocale),
 		messages: new Map(Object.entries(byLocale).map(([locale, source]) => [locale, sourced(source)])),
 		path: ['m'],
 		registry: new IntlRegistry(),
