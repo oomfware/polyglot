@@ -5,9 +5,11 @@ import type { Comment, Entry, Metadata, Resource, Section } from './data-model.t
 
 // draft W3C grammar: https://github.com/w3c/message-resources/blob/main/resource.abnf
 
-/** thrown when source violates the message resource grammar. */
+/** thrown when source violates the message resource grammar */
 export class ResourceParseError extends CompileError {
 	/**
+	 * creates a resource parse error
+	 *
 	 * @param message description of the violation
 	 * @param span offending source range
 	 */
@@ -21,7 +23,7 @@ export class ResourceParseError extends CompileError {
 
 interface Lines {
 	lines: string[];
-	/** source offset of each line. */
+	/** source offset of each line */
 	starts: number[];
 }
 
@@ -97,7 +99,7 @@ const fromHex = (raw: string, at: number, length: number, span: Span): string =>
 };
 
 interface Escape {
-	/** characters consumed after the backslash. */
+	/** characters consumed after the backslash */
 	length: number;
 	text: string;
 }
@@ -273,7 +275,7 @@ const escapeIdChar = (char: string): string => {
 };
 
 /**
- * format a resource identifier, escaping delimiters, symbols, and whitespace.
+ * format a resource identifier, escaping delimiters, symbols, and whitespace
  *
  * @param path identifier segments
  * @returns the dotted identifier
@@ -414,7 +416,7 @@ const isMeaningful = (section: Section): boolean =>
 	section.id.length > 0 || section.entries.length > 0 || section.comment !== '' || section.meta.length > 0;
 
 /**
- * parse a message resource.
+ * parse a message resource
  *
  * @param source resource source
  * @returns parsed resource with resource escapes decoded and MF2 escapes preserved

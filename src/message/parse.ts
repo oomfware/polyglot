@@ -6,9 +6,11 @@ import type { Span } from '../span.ts';
 
 export type { Model as Mf2 } from 'messageformat';
 
-/** thrown for syntactically or structurally invalid MF2. */
+/** thrown for syntactically or structurally invalid MF2 */
 export class MessageParseError extends CompileError {
 	/**
+	 * creates a parse error from a `messageformat` syntax error
+	 *
 	 * @param error error reported by `messageformat`
 	 * @param source parser input
 	 */
@@ -57,11 +59,11 @@ const describe = (error: MessageSyntaxError, source: string): { label?: string; 
 	return { message: DESCRIPTIONS[error.type] };
 };
 
-/** a data model node that may carry its source position. */
+/** a data model node that may carry its source position */
 export type Spanned = { readonly [cstKey]?: Span };
 
 /**
- * locate a data model node within its message source.
+ * locate a data model node within its message source
  *
  * @param node node from a message returned by {@link parseMessage}
  * @returns the node's span, or `undefined` when it was not parsed from source
@@ -77,7 +79,7 @@ const withoutUnicodeOptions = (options: Model.Options | undefined): Model.Option
 		: Object.fromEntries(Object.entries(options).filter(([name]) => !name.startsWith('u:')));
 
 /**
- * parse and validate an MF2 message.
+ * parse and validate an MF2 message
  *
  * @param source message source
  * @returns data model with unsupported reserved `u:` options removed; use {@link spanOf} for node locations

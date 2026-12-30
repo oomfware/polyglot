@@ -1,29 +1,31 @@
-/** a zero-based UTF-16 range, inclusive of `start` and exclusive of `end`. */
+/** a zero-based UTF-16 range, inclusive of `start` and exclusive of `end` */
 export interface Span {
+	/** exclusive end offset */
 	end: number;
+	/** inclusive start offset */
 	start: number;
 }
 
-/** maps UTF-16 offsets in derived text back to its source. */
+/** maps UTF-16 offsets in derived text back to its source */
 export interface OffsetMap {
-	/** source offset past the derived text. */
+	/** source offset past the derived text */
 	end: number;
-	/** UTF-16 length of the derived text. */
+	/** UTF-16 length of the derived text */
 	length: number;
-	/** ordered by `derived`, starting at 0; empty for empty text. */
+	/** ordered by `derived`, starting at 0; empty for empty text */
 	runs: readonly OffsetRun[];
 }
 
-/** a mapping from `derived` to the next run, or to the end of the derived text. */
+/** a mapping from `derived` to the next run, or to the end of the derived text */
 export interface OffsetRun {
-	/** derived offset where the run starts. */
+	/** derived offset where the run starts */
 	derived: number;
 	/**
 	 * exclusive end of a source escape; every code unit in the run maps to the whole escape. omitted for a
-	 * one-to-one mapping of consecutive code units.
+	 * one-to-one mapping of consecutive code units
 	 */
 	escapeEnd?: number;
-	/** source offset of the run's first code unit. */
+	/** source offset of the run's first code unit */
 	source: number;
 }
 
@@ -43,7 +45,7 @@ const unitSpan = (map: OffsetMap, offset: number): Span => {
 };
 
 /**
- * map a derived span to its source, expanding escapes to whole escape sequences.
+ * map a derived span to its source, expanding escapes to whole escape sequences
  *
  * @param map offset map of the derived text
  * @param span range within the derived text; clamped to its bounds

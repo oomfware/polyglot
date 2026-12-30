@@ -1,5 +1,6 @@
 import { message, object, option, optional, string, withDefault } from '@optique/core';
 
+/** CLI argument parser */
 export const parser = object({
 	baseLocale: option('-b', '--base', string({ metavar: 'LOCALE' }), {
 		description: message`Base locale, used as the fallback branch in generated messages.`,

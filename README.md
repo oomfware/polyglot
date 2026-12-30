@@ -2,8 +2,8 @@
 
 yet another localization library.
 
-polyglot takes message resources authored in [MessageFormat 2.0][mf2] and turns them into
-tree-shakeable TypeScript modules.
+polyglot takes [MessageFormat 2.0][mf2] message resources and turns them into tree-shakeable
+TypeScript modules.
 
 [mf2]: https://messageformat.unicode.org
 
@@ -13,9 +13,9 @@ npm install --save-dev @oomfware/polyglot
 
 ## quick start
 
-resources are written in the draft [message-resource][message-resources-draft] format.
+resources are `.poly` files written in the draft [message-resources][message-resources] format:
 
-[message-resources-draft]: https://github.com/w3c/message-resources
+[message-resources]: https://github.com/w3c/message-resources
 
 ```
 @locale en
@@ -43,13 +43,13 @@ role =
 status = Your plan renews on {$date :date}.
 ```
 
-compile the resources
+compile them:
 
 ```sh
 pnpm exec polyglot --base en --in locales --out src/polyglot
 ```
 
-each entry becomes one message keyed by its full dotted identifier.
+each entry becomes one message keyed by its full dotted identifier:
 
 ```ts
 import { m } from './polyglot/messages.ts';
@@ -65,16 +65,27 @@ so they are formatted for the locale.
 
 the generated modules import the package for types only, so it can stay a development dependency.
 
-the standard functions are built in: `:string`, `:number`, `:integer`, `:percent`, `:currency`,
-`:unit`, `:offset`, `:date`, `:time`, and `:datetime`. their options must be literals, except
-`currency`, `unit`, `timeZone`, and `calendar`, which can also be variables:
+## built-in functions
+
+| function    | description                                       |
+| ----------- | ------------------------------------------------- |
+| `:string`   | formats any value as a string                     |
+| `:number`   | formats a number                                  |
+| `:integer`  | rounds to an integer, then formats it as a number |
+| `:percent`  | formats a fraction as a percentage                |
+| `:currency` | formats an amount as currency                     |
+| `:unit`     | formats a value with a measurement unit           |
+| `:offset`   | adds or subtracts an integer before formatting    |
+| `:date`     | formats a date                                    |
+| `:time`     | formats a time                                    |
+| `:datetime` | formats a date and time                           |
+
+options must be literals, except `currency`, `unit`, `timeZone`, and `calendar`, which can also be
+variables:
 
 ```
 total = {$amount :currency currency=$currency}
 ```
-
-see the [MessageFormat 2.0 specification](https://messageformat.unicode.org) for the full message
-syntax — selectors, functions, markup, and escaping.
 
 ## locales
 
@@ -210,7 +221,7 @@ generated module. a namespaced function such as `:ns:fn` uses a string-named exp
 
 ## programmatic API
 
-to drive compilation from your own build, you can import from `@oomfware/polyglot/compiler`.
+to drive compilation from your own build, import from `@oomfware/polyglot/compiler`:
 
 ```ts
 import { compile, CompileError, formatDiagnostic } from '@oomfware/polyglot/compiler';

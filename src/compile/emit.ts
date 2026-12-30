@@ -15,32 +15,32 @@ import {
 	type SourcedMessage,
 } from './message.ts';
 
-/** options for a compilation run. */
+/** options for a compilation run */
 export interface CompileOptions {
-	/** fallback locale; a resource must provide it. */
+	/** fallback locale; a resource must provide it */
 	baseLocale: string;
 	/**
 	 * module exporting custom functions by MF2 name. relative specifiers (`./`, `../`) resolve against the
-	 * output root.
+	 * output root
 	 */
 	functions?: string;
-	/** `.poly` resources, each declaring `@locale`; paths only label diagnostics. */
+	/** `.poly` resources, each declaring `@locale`; paths only label diagnostics */
 	resources: SourceFile[];
 }
 
-/** a file to write under the output root. */
+/** a file to write under the output root */
 export interface GeneratedFile {
-	/** file contents. */
+	/** file contents */
 	content: string;
-	/** POSIX path relative to the output root. */
+	/** POSIX path relative to the output root */
 	path: string;
 }
 
-/** compilation output. */
+/** compilation output */
 export interface CompileResult {
-	/** generated files. */
+	/** generated files */
 	files: GeneratedFile[];
-	/** non-fatal diagnostics. */
+	/** non-fatal diagnostics */
 	warnings: CompileWarning[];
 }
 
@@ -174,32 +174,32 @@ const checkFileCollisions = (groups: MessageGroup[]): void => {
 };
 
 const runtimeModule = (baseLocale: string, locales: string[]): string =>
-	`/** a locale provided by the compiled resources. */
+	`/** a locale provided by the compiled resources */
 export type Locale = ${locales.map((locale) => JSON.stringify(locale)).join(' | ')};
 
-/** per-call options accepted by every message function. */
+/** per-call options accepted by every message function */
 export interface MessageOptions {
-	/** locale for this call instead of the active one. */
+	/** locale for this call instead of the active one */
 	locale?: Locale;
 }
 
-/** the locale whose messages the others fall back to. */
+/** the locale whose messages the others fall back to */
 export const baseLocale: Locale = ${JSON.stringify(baseLocale)};
 
-/** locales provided by the compiled resources. */
+/** locales provided by the compiled resources */
 export const availableLocales: readonly Locale[] = ${JSON.stringify(locales)};
 
 let lookup = (): Locale => baseLocale;
 
 /**
- * get the active locale.
+ * get the active locale
  *
  * @returns the locale messages format in; \`baseLocale\` until \`setLocale\` is called
  */
 export const getLocale = (): Locale => lookup();
 
 /**
- * set the active locale.
+ * set the active locale
  *
  * @param locale the locale, or a function called for the locale of every message, e.g. to read it from an
  *   \`AsyncLocalStorage\` when requests are handled concurrently
@@ -209,7 +209,7 @@ export const setLocale = (locale: Locale | (() => Locale)): void => {
 };
 
 /**
- * find the first requested locale that is available, dropping trailing subtags of each until one matches.
+ * find the first requested locale that is available, dropping trailing subtags of each until one matches
  *
  * @param requested BCP 47 tags in order of preference, e.g. \`navigator.languages\`; invalid tags are skipped
  * @returns the matching available locale, or \`undefined\` when there is none
@@ -240,7 +240,7 @@ const indexModule = (groups: MessageGroup[]): string =>
 		.join('\n')}\n`;
 
 /**
- * compile resources into TypeScript modules.
+ * compile resources into TypeScript modules
  *
  * @param options compilation options
  * @returns generated files and warnings

@@ -1,5 +1,5 @@
 /**
- * join identifier segments into a dotted key.
+ * join identifier segments into a dotted key
  *
  * @param path identifier segments
  * @returns the dotted key
@@ -20,7 +20,7 @@ const fileSegment = (segment: string): string => {
 };
 
 /**
- * path of a message module relative to the output root.
+ * path of a message module relative to the output root
  *
  * @param path identifier segments
  * @returns POSIX module path
@@ -28,7 +28,7 @@ const fileSegment = (segment: string): string => {
 export const messagePath = (path: string[]): string => `messages/${path.map(fileSegment).join('/')}.ts`;
 
 /**
- * module specifier for a message module.
+ * module specifier for a message module
  *
  * @param path identifier segments
  * @returns relative import specifier
@@ -36,7 +36,7 @@ export const messagePath = (path: string[]): string => `messages/${path.map(file
 export const messageSpecifier = (path: string[]): string => `./${messagePath(path)}`;
 
 /**
- * `../` prefix reaching the output root from a message module.
+ * `../` prefix reaching the output root from a message module
  *
  * @param path identifier segments
  * @returns the prefix
@@ -44,7 +44,7 @@ export const messageSpecifier = (path: string[]): string => `./${messagePath(pat
 export const rootPrefix = (path: string[]): string => '../'.repeat(path.length);
 
 /**
- * unique local variable name for a message.
+ * unique local variable name for a message
  *
  * @param path identifier segments
  * @returns a JavaScript identifier
@@ -54,7 +54,7 @@ export const localName = (path: string[]): string =>
 
 // MF2 names cannot contain `$`, so `$hex$` escapes cannot collide with literal names.
 /**
- * escape an MF2 name into a JavaScript binding name.
+ * escape an MF2 name into a JavaScript binding name
  *
  * @param prefix prefix for the binding
  * @param name MF2 name
@@ -66,7 +66,7 @@ export const bindingName = (prefix: string, name: string): string =>
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /**
- * emit an object key or import name.
+ * emit an object key or import name
  *
  * @param name property or export name
  * @returns a bare identifier or quoted string
@@ -74,7 +74,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 export const propertyKey = (name: string): string => (IDENTIFIER.test(name) ? name : JSON.stringify(name));
 
 /**
- * emit a single-quoted JavaScript string literal.
+ * emit a single-quoted JavaScript string literal
  *
  * @param value string to quote
  * @returns the escaped literal

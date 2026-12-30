@@ -3,9 +3,11 @@ import { type Mf2, type Spanned, spanOf } from '../message/parse.ts';
 
 // defaults mirror `messageformat`'s default function registry.
 
-/** thrown for valid MF2 that polyglot does not support. */
+/** thrown for valid MF2 that polyglot does not support */
 export class UnsupportedError extends CompileError {
 	/**
+	 * creates an unsupported-feature error
+	 *
 	 * @param message description of the problem
 	 * @param node node to highlight, if known
 	 */
@@ -15,24 +17,25 @@ export class UnsupportedError extends CompileError {
 	}
 }
 
-/** formatter family of a built-in MF2 function. */
+/** formatter family of a built-in MF2 function */
 export type Family = 'datetime' | 'number';
 
-/** a change made to a numeric operand: rounding, or adding an integer. */
+/** a change made to a numeric operand: rounding, or adding an integer */
 export type Step = number | 'round';
 
-/** a caller-supplied variable with the changes its declarations make to it. */
+/** a caller-supplied variable with the changes its declarations make to it */
 export type InputOperand = Mf2.VariableRef & { steps?: Step[] };
 
-/** a literal or caller-supplied variable. */
+/** a literal or caller-supplied variable */
 export type Operand = InputOperand | Mf2.Literal;
 
-/** a function reference with declarations in its options resolved. */
+/** a function reference with declarations in its options resolved */
 export interface ResolvedFunction extends Omit<Mf2.FunctionRef, 'options'> {
+	/** options by name, including inherited ones */
 	options: Record<string, Operand>;
 }
 
-/** options resolved for a built-in formatter or plural rules; variables are read on each call. */
+/** options resolved for a built-in formatter or plural rules; variables are read on each call */
 export type ResolvedOptions = Record<string, InputOperand | boolean | number | string>;
 
 const DIGIT_OPTIONS = new Set([
@@ -54,7 +57,7 @@ const NUMBER_OPTIONS = [
 // plural selection must use the formatter's rounding rules.
 const PLURAL_OPTIONS = [...DIGIT_OPTIONS, 'roundingMode', 'roundingPriority'];
 
-/** options that can be variables, with a valid value to check the others against. */
+/** options that can be variables, with a valid value to check the others against */
 const VARIABLE_OPTIONS = new Map([
 	['calendar', 'gregory'],
 	['currency', 'USD'],
@@ -65,9 +68,9 @@ const VARIABLE_OPTIONS = new Map([
 interface NumericFunction {
 	family: 'number';
 	options: Set<string>;
-	/** option without a default. */
+	/** option without a default */
 	required?: string;
-	/** factor applied to the operand before matching variant keys. */
+	/** factor applied to the operand before matching variant keys */
 	scale?: number;
 	selects: boolean;
 	style?: string;
@@ -320,7 +323,7 @@ const dateTimeOptions = (fn: ResolvedFunction): ResolvedOptions => {
 };
 
 /**
- * classify an MF2 function name into its formatter family.
+ * classify an MF2 function name into its formatter family
  *
  * @param name function name
  * @returns built-in family, `'string'`, or `'custom'`
@@ -329,7 +332,7 @@ export const familyOf = (name: string): Family | 'custom' | 'string' =>
 	FUNCTIONS.get(name)?.family ?? 'custom';
 
 /**
- * check that a built-in function accepts every option written on it.
+ * check that a built-in function accepts every option written on it
  *
  * @param fn function reference as authored, without inherited options
  * @throws UnsupportedError when an option does not exist
@@ -344,7 +347,7 @@ export const checkOptions = (fn: Mf2.FunctionRef): void => {
 };
 
 /**
- * resolve the adjustment `:offset` makes to its operand.
+ * resolve the adjustment `:offset` makes to its operand
  *
  * @param fn `:offset` function reference
  * @returns integer to add
@@ -359,7 +362,7 @@ export const resolveOffset = (fn: ResolvedFunction): number => {
 };
 
 /**
- * check formatter options by constructing the formatter.
+ * check formatter options by constructing the formatter
  *
  * @param constructor `Intl` constructor name
  * @param options resolved options
@@ -386,7 +389,7 @@ export const checkFormatter = (
 };
 
 /**
- * resolve the `Intl` options of a date/time or number function.
+ * resolve the `Intl` options of a date/time or number function
  *
  * @param fn function reference
  * @returns resolved options
@@ -403,18 +406,18 @@ export const formatterOptions = (fn: ResolvedFunction): ResolvedOptions => {
 	return options;
 };
 
-/** plural-selection configuration for a numeric selector. */
+/** plural-selection configuration for a numeric selector */
 export interface PluralSelector {
-	/** whether only exact numeric keys match. */
+	/** whether only exact numeric keys match */
 	exactOnly: boolean;
-	/** options passed to `Intl.PluralRules`. */
+	/** options passed to `Intl.PluralRules` */
 	options: ResolvedOptions;
-	/** factor applied to the operand before matching. */
+	/** factor applied to the operand before matching */
 	scale: number;
 }
 
 /**
- * resolve how a numeric selector matches its keys.
+ * resolve how a numeric selector matches its keys
  *
  * @param fn selector function reference
  * @returns the plural-selection configuration

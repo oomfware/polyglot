@@ -12,81 +12,91 @@ import {
 	UnsupportedError,
 } from './functions.ts';
 
-/** a warning located by data model node. */
+/** a warning located by data model node */
 export interface MessageWarning {
 	code: 'unreachable-variant' | 'untyped-selector-key';
+	/** short text shown beside the underlined span */
 	label: string;
+	/** one-line summary */
 	message: string;
+	/** node to highlight */
 	node: Spanned;
+	/** context lines appended to the diagnostic */
 	notes: string[];
 }
 
-/** an expression with its declarations resolved. */
+/** an expression with its declarations resolved */
 export interface Value {
-	/** `undefined` when the expression has no operand. */
+	/** `undefined` when the expression has no operand */
 	arg: Operand | undefined;
-	/** annotation with inherited options. */
+	/** annotation with inherited options */
 	fn: ResolvedFunction | undefined;
 }
 
-/** a value with an annotation. */
+/** a value with an annotation */
 export interface AnnotatedValue extends Value {
 	fn: ResolvedFunction;
 }
 
-/** a selector and how it matches its keys. */
+/** a selector and how it matches its keys */
 export type Selector =
 	| { type: 'custom'; value: AnnotatedValue }
 	| { type: 'number'; plural: PluralSelector; value: AnnotatedValue }
 	| { type: 'string'; value: AnnotatedValue };
 
-/** a markup element and its content. */
+/** a markup element and its content */
 export interface TagNode {
 	type: 'tag';
+	/** nested content */
 	children: PatternNode[];
-	/** options as operands, without expression formatting. */
+	/** options as operands, without expression formatting */
 	options: Map<string, Operand>;
+	/** the markup node as authored */
 	part: Mf2.Markup;
 }
 
-/** part of a pattern, with markup nested. */
+/** part of a pattern, with markup nested */
 export type PatternNode = TagNode | { type: 'text'; value: string } | { type: 'value'; value: Value };
 
 /**
  * how a variant key matches its selector: a number or string exactly, a plural category, or one of the keys a
- * custom selector returns.
+ * custom selector returns
  */
 export interface Cell {
 	type: 'candidate' | 'category' | 'exact';
+	/** variant key text */
 	key: string;
 }
 
-/** a selectable pattern. */
+/** a selectable pattern */
 export interface Row {
-	/** one per selector; `undefined` for `*`. */
+	/** one per selector; `undefined` for `*` */
 	cells: (Cell | undefined)[];
+	/** variant content */
 	pattern: PatternNode[];
 }
 
-/** a use of a caller-supplied variable. */
+/** a use of a caller-supplied variable */
 export interface InputUse {
-	/** function receiving the variable as an operand or option. */
+	/** function receiving the variable as an operand or option */
 	fn: Mf2.FunctionRef | undefined;
-	/** option name, when used as an option value. */
+	/** option name, when used as an option value */
 	option: string | undefined;
+	/** the variable reference */
 	ref: Mf2.VariableRef;
 }
 
-/** a message with its declarations, selection order, and markup nesting resolved. */
+/** a message with its declarations, selection order, and markup nesting resolved */
 export interface LoweredMessage {
-	/** uses of each caller-supplied variable, in source order. */
+	/** uses of each caller-supplied variable, in source order */
 	inputs: Map<string, InputUse[]>;
-	/** patterns in the order to try them. the last has only `*` keys. */
+	/** patterns in the order to try them. the last has only `*` keys */
 	rows: Row[];
+	/** selectors in declaration order */
 	selectors: Selector[];
-	/** keys of each input selected on directly with `:string`. */
+	/** keys of each input selected on directly with `:string` */
 	stringKeys: Map<string, Map<string, Mf2.Literal>>;
-	/** every open or standalone element by name. */
+	/** every open or standalone element by name */
 	tags: Map<string, TagNode[]>;
 }
 
@@ -171,7 +181,7 @@ const unreachableReason = (
 };
 
 /**
- * resolve a message's declarations, selection order, and markup nesting.
+ * resolve a message's declarations, selection order, and markup nesting
  *
  * @param message message to lower
  * @param warn receives warnings

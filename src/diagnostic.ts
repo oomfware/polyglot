@@ -2,39 +2,50 @@ import { styleText } from 'node:util';
 
 import type { Span } from './span.ts';
 
-/** source text paired with the path shown in diagnostics. */
+/** source text paired with the path shown in diagnostics */
 export interface SourceFile {
-	/** path shown in diagnostics. */
+	/** path shown in diagnostics */
 	path: string;
-	/** file contents. */
+	/** file contents */
 	text: string;
 }
 
-/** a problem found during compilation. */
+/** a problem found during compilation */
 export interface Diagnostic {
+	/** whether the problem prevents compilation */
 	severity: 'error' | 'warning';
-	/** stable identifier for the kind of problem. */
+	/** stable identifier for the kind of problem */
 	code?: string;
-	/** the file `span` points into. */
+	/** the file `span` points into */
 	file?: SourceFile;
-	/** short text shown beside the underlined span. */
+	/** short text shown beside the underlined span */
 	label?: string;
-	/** one-line summary. */
+	/** one-line summary */
 	message: string;
-	/** context lines appended to the diagnostic. */
+	/** context lines appended to the diagnostic */
 	notes: string[];
-	/** the offending range within `file`. */
+	/** the offending range within `file` */
 	span?: Span;
 }
 
-/** a compilation failure. `span` refers to `file.text`, or to the parser input when `file` is absent. */
+/** a compilation failure. `span` refers to `file.text`, or to the parser input when `file` is absent */
 export class CompileError extends Error implements Diagnostic {
 	readonly severity = 'error';
+	/** the file `span` points into */
 	file: SourceFile | undefined;
+	/** short text shown beside the underlined span */
 	label: string | undefined;
+	/** context lines appended to the diagnostic */
 	readonly notes: string[];
+	/** the offending range within `file` */
 	span: Span | undefined;
 
+	/**
+	 * creates a compilation error
+	 *
+	 * @param message one-line summary
+	 * @param options error cause and diagnostic location details
+	 */
 	constructor(
 		message: string,
 		options?: { cause?: unknown; file?: SourceFile; label?: string; notes?: string[]; span?: Span },
@@ -80,7 +91,7 @@ const positionOf = (text: string, offset: number): Position => {
 };
 
 /**
- * format a span's start location.
+ * format a span's start location
  *
  * @param file file `span` points into
  * @param span range to describe
@@ -92,7 +103,7 @@ export const locationOf = (file: SourceFile, span: Span): string => {
 };
 
 /**
- * render a diagnostic with its source location, underline, and notes when available.
+ * render a diagnostic with its source location, underline, and notes when available
  *
  * @param diagnostic diagnostic to render
  * @param options color support is detected from `stream`, honoring `NO_COLOR` and `FORCE_COLOR`; output is

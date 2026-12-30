@@ -128,7 +128,7 @@ class ModuleImports {
 interface Context {
 	imports: ModuleImports;
 	locale: string;
-	/** whether the message returns a list of strings and rendered elements instead of a string. */
+	/** whether the message returns a list of strings and rendered elements instead of a string */
 	markup: boolean;
 	registry: IntlRegistry;
 }
@@ -234,7 +234,7 @@ const printString = (nodes: StringNode[], ctx: Context): string => {
 	return `\`${parts.join('')}\``;
 };
 
-/** print a pattern, joining the text and values between markup into one string each. */
+/** print a pattern, joining the text and values between markup into one string each */
 const printItems = (nodes: PatternNode[], ctx: Context): string[] => {
 	const items: string[] = [];
 	let run: StringNode[] = [];
@@ -513,31 +513,38 @@ const checkAgainstBase = (
 
 // #endregion
 
-/** a non-fatal compilation diagnostic. */
+/** a non-fatal compilation diagnostic */
 export interface CompileWarning extends Diagnostic {
+	/** stable identifier for the kind of warning */
 	code: MessageWarning['code'];
 	severity: 'warning';
 }
 
-/** a message's location in a resource. */
+/** a message's location in a resource */
 export interface MessageOrigin {
+	/** resource the message came from */
 	file: SourceFile;
-	/** entry identifier within `file`. */
+	/** entry identifier within `file` */
 	id: Span;
-	/** maps message offsets to `file` offsets. */
+	/** maps message offsets to `file` offsets */
 	offsets: OffsetMap;
 }
 
-/** a parsed message in one locale. */
+/** a parsed message in one locale */
 export interface SourcedMessage {
+	/** parsed message data model */
 	message: Mf2.Message;
+	/** location in its resource */
 	origin: MessageOrigin;
 }
 
-/** source location and message identity for diagnostics. */
+/** source location and message identity for diagnostics */
 export interface MessageScope {
+	/** locale being compiled */
 	locale: string;
+	/** location in the resource */
 	origin: MessageOrigin;
+	/** message identifier segments */
 	path: string[];
 }
 
@@ -550,7 +557,7 @@ const located = ({ origin }: MessageScope, span: Span | undefined): { file: Sour
 const scopeNote = (scope: MessageScope): string => `in message ${dottedKey(scope.path)} (${scope.locale})`;
 
 /**
- * run a step and attach message context to its compile errors.
+ * run a step and attach message context to its compile errors
  *
  * @param scope message being processed
  * @param step step to run
@@ -585,32 +592,32 @@ const nearestLocale = (locale: string, messages: Map<string, SourcedMessage>): s
 	return tag;
 };
 
-/** input for compiling one message across its locales. */
+/** input for compiling one message across its locales */
 export interface CompileMessageInput {
-	/** fallback locale; the message must be defined in it. */
+	/** fallback locale; the message must be defined in it */
 	baseLocale: string;
-	/** module exporting custom functions by MF2 name, or `undefined` when none are used. */
+	/** module exporting custom functions by MF2 name, or `undefined` when none are used */
 	functions: string | undefined;
-	/** every available locale, including those without this message. */
+	/** every available locale, including those without this message */
 	locales: string[];
-	/** messages keyed by locale. */
+	/** messages keyed by locale */
 	messages: Map<string, SourcedMessage>;
-	/** message identifier segments. */
+	/** message identifier segments */
 	path: string[];
-	/** shared Intl instance registry. */
+	/** shared Intl instance registry */
 	registry: IntlRegistry;
 }
 
-/** compiled message module and diagnostics. */
+/** compiled message module and diagnostics */
 export interface CompileMessageResult {
-	/** module source. */
+	/** module source */
 	content: string;
-	/** non-fatal diagnostics. */
+	/** non-fatal diagnostics */
 	warnings: CompileWarning[];
 }
 
 /**
- * compile one message into a TypeScript module.
+ * compile one message into a TypeScript module
  *
  * @param input compilation input
  * @returns module source and warnings

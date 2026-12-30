@@ -3,18 +3,20 @@ import type { Spanned } from '../message/parse.ts';
 import { checkFormatter, type ResolvedOptions } from './functions.ts';
 import { propertyKey } from './identifier.ts';
 
-/** kind of shared Intl instance. */
+/** kind of shared Intl instance */
 export type IntlKind = 'datetime' | 'number' | 'plural';
 
-/** a deduplicated Intl formatter module. */
+/** a deduplicated Intl formatter module */
 export interface IntlInstance {
+	/** formatter kind */
 	kind: IntlKind;
+	/** BCP 47 locale tag */
 	locale: string;
-	/** options in sorted order, with variables replaced by the parameter that supplies them. */
+	/** options in sorted order, with variables replaced by the parameter that supplies them */
 	options: ResolvedOptions;
-	/** options supplied by the caller, in parameter order. */
+	/** options supplied by the caller, in parameter order */
 	params: string[];
-	/** POSIX path of the generated module. */
+	/** POSIX path of the generated module */
 	path: string;
 }
 
@@ -35,13 +37,13 @@ const hash = (text: string): string => {
 	return ((h ^ (h >>> 9)) >>> 0).toString(36);
 };
 
-/** deduplicates Intl formatter instances across compiled messages. */
+/** deduplicates Intl formatter instances across compiled messages */
 export class IntlRegistry {
 	readonly #instances = new Map<string, IntlInstance>();
 	readonly #paths = new Set<string>();
 
 	/**
-	 * return the existing instance for these parameters, or register a new one.
+	 * return the existing instance for these parameters, or register a new one
 	 *
 	 * @param kind formatter kind
 	 * @param locale BCP 47 locale tag
@@ -84,7 +86,7 @@ export class IntlRegistry {
 	}
 
 	/**
-	 * list all registered instances in registration order.
+	 * list all registered instances in registration order
 	 *
 	 * @returns registered instances
 	 */
@@ -100,10 +102,10 @@ const optionsLiteral = (options: ResolvedOptions): string => {
 	return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
 };
 
-/** module exporting the helpers that formatter modules share. */
+/** module exporting the helpers that formatter modules share */
 export const CACHE_MODULE = {
 	content: `/**
- * defer creating a value until it is first read.
+ * defer creating a value until it is first read
  *
  * @param create creates the value
  * @returns holder whose \`value\` calls \`create\` once
@@ -118,7 +120,7 @@ export const lazy = <T>(create: () => T): { readonly value: T } => ({
 });
 
 /**
- * cache the values a function most recently created.
+ * cache the values a function most recently created
  *
  * @param create creates a value from string arguments
  * @returns function that calls \`create\` for each distinct list of arguments not among the last 64 created
@@ -144,7 +146,7 @@ export const memo = <A extends string[], T>(create: (...args: A) => T): ((...arg
 };
 
 /**
- * emit a module that creates an Intl formatter on first use.
+ * emit a module that creates an Intl formatter on first use
  *
  * @param instance instance to emit
  * @returns module source; its default export is a holder of the formatter, or a function that takes the
