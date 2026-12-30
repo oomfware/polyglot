@@ -1,37 +1,38 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 
-import { type CustomOptions, type CustomValue, defineFunction } from './index.ts';
+import type { CustomFunction, CustomOptions, CustomValue, FunctionContext } from './index.ts';
 
-describe('defineFunction', () => {
-	it('returns the implementation unchanged', () => {
-		const fn = { format: (value: string) => value };
-		expect(defineFunction(fn)).toBe(fn);
-	});
-
+describe('custom function types', () => {
 	it('keeps the keys a selector can return', () => {
-		const daypart = defineFunction({
+		const daypart = {
 			select(hour: number) {
 				return hour < 12 ? 'morning' : 'evening';
 			},
-		});
-		expectTypeOf<ReturnType<typeof daypart.select>>().toEqualTypeOf<
-			'evening' | 'morning' | readonly ('evening' | 'morning')[]
+		};
+		expectTypeOf<ReturnType<CustomFunction<typeof daypart>['select']>>().toEqualTypeOf<
+			'evening' | 'morning'
 		>();
 		expectTypeOf<CustomValue<typeof daypart>>().toEqualTypeOf<number>();
 	});
 
-	it('types parameters the implementation leaves out', () => {
-		const fn = defineFunction({
-			format(value: number, options: { unit: string }, { locale }) {
+	it('restores the parameters an implementation leaves out', () => {
+		const fn = {
+			format(value: number, options: { unit: string }, { locale }: FunctionContext) {
 				return `${value}${options.unit}${locale}`;
 			},
 			select() {
-				return 'a';
+				return ['a'];
 			},
-		});
-		expectTypeOf<Parameters<typeof fn.select>>().toEqualTypeOf<
-			[value: number, options: { unit: string }, context: { locale: string }]
+		};
+		expectTypeOf(fn).toExtend<CustomFunction<typeof fn>>();
+		expectTypeOf<Parameters<CustomFunction<typeof fn>['select']>>().toEqualTypeOf<
+			[value: number, options: { unit: string }, context: FunctionContext]
 		>();
 		expectTypeOf<CustomOptions<typeof fn>['unit']>().toEqualTypeOf<string>();
+	});
+
+	it('accepts optional options', () => {
+		const fn = { format: (value: string, options?: { upper?: string }) => options?.upper ?? value };
+		expectTypeOf<CustomOptions<typeof fn>>().toEqualTypeOf<{ upper?: string }>();
 	});
 });

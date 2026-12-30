@@ -146,31 +146,36 @@ staging writes finish before existing output is moved or removed.
 
 ## custom functions
 
-custom functions are imported by name from the module passed to `--functions`. that module imports
-`defineFunction` at runtime, so without a bundler, install polyglot as a regular dependency. declare
-them with `defineFunction`, implementing `format` for placeholders and `select` for selectors.
+custom functions are objects exported by name from the module passed to `--functions`. implement
+`format` for placeholders and `select` for selectors; both receive the operand, the options, and a
+context with the message's locale.
 
 literal options are strings; variable options retain their input values. generated message input
-types are inferred from the custom function's parameter types.
+types are inferred from the custom function's parameter types. the operand is `undefined` when the
+expression has none, and reserved `u:` options are withheld.
+
+annotating a value again with the same function merges the options, with new ones taking priority.
+annotating it with a different function is an error, since custom functions produce formatted
+strings.
 
 ```ts
 // src/l10n/functions.ts
-import { defineFunction } from '@oomfware/polyglot';
+import type { FunctionContext } from '@oomfware/polyglot';
 
-export const relativetime = defineFunction({
+export const relativetime = {
 	format(
 		value: number,
 		options: { numeric?: 'always' | 'auto'; unit: Intl.RelativeTimeFormatUnit },
-		{ locale },
+		{ locale }: FunctionContext,
 	) {
 		return new Intl.RelativeTimeFormat(locale, { numeric: options.numeric }).format(
 			value,
 			options.unit,
 		);
 	},
-});
+};
 
-export const dialect = defineFunction({
+export const dialect = {
 	format(value: string) {
 		return value;
 	},
@@ -178,13 +183,13 @@ export const dialect = defineFunction({
 	select(value: string) {
 		return [value, value.split('-')[0]];
 	},
-});
+};
 
-export const daypart = defineFunction({
+export const daypart = {
 	select(hour: number) {
 		return hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
 	},
-});
+};
 ```
 
 ```

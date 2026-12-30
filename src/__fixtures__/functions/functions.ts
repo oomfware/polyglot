@@ -1,35 +1,35 @@
-import { defineFunction } from '../../index.ts';
+import type { FunctionContext } from '../../index.ts';
 
-export const relativetime = defineFunction({
+export const relativetime = {
 	format(
 		value: number,
 		options: { numeric?: 'always' | 'auto'; unit: Intl.RelativeTimeFormatUnit },
-		{ locale },
+		{ locale }: FunctionContext,
 	) {
 		return new Intl.RelativeTimeFormat(locale, { numeric: options.numeric }).format(value, options.unit);
 	},
-});
+};
 
 // prefers the exact language tag, then its bare language.
-export const dialect = defineFunction({
+export const dialect = {
 	format(value: string) {
 		return value;
 	},
 	select(value: string) {
 		return [value, value.split('-')[0]];
 	},
-});
+};
 
-export const daypart = defineFunction({
+export const daypart = {
 	select(hour: number) {
 		return hour < 12 ? 'morning' : 'evening';
 	},
-});
+};
 
-const shout = defineFunction({
-	format(value: string, _options, { locale }) {
+const shout = {
+	format(value: string, _options: object, { locale }: FunctionContext) {
 		return value.toLocaleUpperCase(locale);
 	},
-});
+};
 
 export { shout as 'text:shout' };

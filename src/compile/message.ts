@@ -53,6 +53,7 @@ class ModuleImports {
 		if (this.#functions === undefined) {
 			throw new UnsupportedError(`unsupported function :${fn.name}: no functions module configured`, fn);
 		}
+		this.#types.add('CustomFunction');
 		const alias = `_f${this.#functionNames.size}`;
 		this.#functionNames.set(fn.name, alias);
 		return alias;
@@ -100,7 +101,7 @@ class ModuleImports {
 			// MF2 names like `ns:fn` need string export names.
 			const specifiers = Array.from(
 				this.#functionNames,
-				([name, alias]) => `${propertyKey(name)} as ${alias}`,
+				([name, alias]) => `${propertyKey(name)} as ${alias}_`,
 			);
 			lines.push(`import { ${specifiers.join(', ')} } from ${quote(this.#functions!)};`);
 		}
@@ -108,7 +109,11 @@ class ModuleImports {
 			this.#contexts,
 			([locale, name]) => `const ${name}: FunctionContext = { locale: ${JSON.stringify(locale)} };`,
 		);
-		return [...lines.toSorted(), ...contexts].join('\n');
+		const functions = Array.from(
+			this.#functionNames.values(),
+			(alias) => `const ${alias}: CustomFunction<typeof ${alias}_> = ${alias}_;`,
+		);
+		return [...lines.toSorted(), ...functions, ...contexts].join('\n');
 	}
 }
 
@@ -269,8 +274,9 @@ const printBody = ({ rows, selectors }: LoweredMessage, ctx: Context): string =>
 	for (const [level, selector] of selectors.entries()) {
 		const types = new Set(rows.map(({ cells }) => cells[level]?.type));
 		if (types.has('candidate')) {
-			// a selector returns one key or a list of them.
-			setup.push(`const _s${level} = [${printCall('select', selector, ctx)}].flat();`);
+			// a selector returns one key or a list of them. `as const` keeps literal key types, so comparing
+			// them with a key the selector never returns is a type error.
+			setup.push(`const _s${level} = ([${printCall('select', selector, ctx)}] as const).flat();`);
 			continue;
 		}
 		if (familyOf(selector.fn.name) === 'string') {

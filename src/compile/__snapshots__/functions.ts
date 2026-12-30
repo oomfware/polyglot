@@ -2,10 +2,11 @@
 
 // ===== messages/ago.ts =====
 
-import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { CustomFunction, CustomValue, FunctionContext } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
-import { relativetime as _f0 } from '../functions.ts';
+import { relativetime as _f0_ } from '../functions.ts';
 
+const _f0: CustomFunction<typeof _f0_> = _f0_;
 const _c0: FunctionContext = { locale: "fr" };
 const _c1: FunctionContext = { locale: "en" };
 const _m_ago = (
@@ -23,16 +24,17 @@ export { _m_ago as "ago" };
 
 // ===== messages/greeting.ts =====
 
-import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { CustomFunction, CustomValue, FunctionContext } from '@oomfware/polyglot';
 import type { MessageOptions } from '../runtime.ts';
-import { daypart as _f0 } from '../functions.ts';
+import { daypart as _f0_ } from '../functions.ts';
 
+const _f0: CustomFunction<typeof _f0_> = _f0_;
 const _c0: FunctionContext = { locale: "en" };
 const _m_greeting = (
 	{ hour: _v_hour }: { hour: CustomValue<typeof _f0> },
 	options?: MessageOptions
 ): string => {
-	const _s0 = [_f0.select(_v_hour, {}, _c0)].flat();
+	const _s0 = ([_f0.select(_v_hour, {}, _c0)] as const).flat();
 	for (const _k0 of _s0) {
 		if (_k0 === "morning") {
 			return "Good morning";
@@ -44,10 +46,11 @@ export { _m_greeting as "greeting" };
 
 // ===== messages/joined.ts =====
 
-import type { CustomOptions, CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { CustomFunction, CustomOptions, CustomValue, FunctionContext } from '@oomfware/polyglot';
 import type { MessageOptions } from '../runtime.ts';
-import { relativetime as _f0 } from '../functions.ts';
+import { relativetime as _f0_ } from '../functions.ts';
 
+const _f0: CustomFunction<typeof _f0_> = _f0_;
 const _c0: FunctionContext = { locale: "en" };
 const _m_joined = (
 	{ name: _v_name, unit: _v_unit, value: _v_value }: {
@@ -69,10 +72,11 @@ export { _m_joined as "joined" };
 
 import _i0 from '../intl/plural/fr_uwkorv.ts';
 import _i1 from '../intl/plural/en_1aobjfs.ts';
-import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { CustomFunction, CustomValue, FunctionContext } from '@oomfware/polyglot';
 import { getLocale, type MessageOptions } from '../runtime.ts';
-import { relativetime as _f0 } from '../functions.ts';
+import { relativetime as _f0_ } from '../functions.ts';
 
+const _f0: CustomFunction<typeof _f0_> = _f0_;
 const _c0: FunctionContext = { locale: "fr" };
 const _c1: FunctionContext = { locale: "en" };
 const _m_reminder = (
@@ -98,10 +102,11 @@ export { _m_reminder as "reminder" };
 
 // ===== messages/shouted.ts =====
 
-import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { CustomFunction, CustomValue, FunctionContext } from '@oomfware/polyglot';
 import type { MessageOptions } from '../runtime.ts';
-import { "text:shout" as _f0 } from '../functions.ts';
+import { "text:shout" as _f0_ } from '../functions.ts';
 
+const _f0: CustomFunction<typeof _f0_> = _f0_;
 const _c0: FunctionContext = { locale: "en" };
 const _m_shouted = (
 	{ word: _v_word }: { word: CustomValue<typeof _f0> },
@@ -115,16 +120,17 @@ export { _m_shouted as "shouted" };
 
 import _i0 from '../intl/plural/en_1aobjfs.ts';
 import _i1 from '../intl/number/en_1aobjfs.ts';
-import type { CustomValue, FunctionContext } from '@oomfware/polyglot';
+import type { CustomFunction, CustomValue, FunctionContext } from '@oomfware/polyglot';
 import type { MessageOptions } from '../runtime.ts';
-import { dialect as _f0 } from '../functions.ts';
+import { dialect as _f0_ } from '../functions.ts';
 
+const _f0: CustomFunction<typeof _f0_> = _f0_;
 const _c0: FunctionContext = { locale: "en" };
 const _m_spelling = (
 	{ lang: _v_lang, n: _v_n }: { lang: CustomValue<typeof _f0>; n: number },
 	options?: MessageOptions
 ): string => {
-	const _s0 = [_f0.select(_v_lang, {}, _c0)].flat();
+	const _s0 = ([_f0.select(_v_lang, {}, _c0)] as const).flat();
 	const _p1 = _i0.value.select(Math.round(_v_n));
 	for (const _k0 of _s0) {
 		if (_k0 === "en-GB") {
